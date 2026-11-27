@@ -1,0 +1,9 @@
+{% extends 'admin_layout.html' %}
+{% from 'components.html' import empty_state with context %}
+{% from 'project_cards.html' import pagination with context %}
+{% block admin_content %}
+<header class="page-header"><h1>{{ words.developer_profiles if section == 'developers' else words.projects }}</h1></header>
+<form class="filter-form card" method="get" action="/admin/{{ section }}">{% if section == 'developers' %}<label>{{ words.search }}<input name="q" maxlength="100" value="{{ request.query_params.get('q','') }}"></label>{% endif %}<label>{{ words.visibility }}<select name="visibility"><option value="">{{ words.all }}</option>{% for value in ('private','public') %}<option value="{{ value }}"{% if request.query_params.get('visibility') == value %} selected{% endif %}>{{ words.get(value) }}</option>{% endfor %}</select></label><button class="button button-primary">{{ words.search }}</button></form>
+{% if items %}<div class="card table-wrap"><table><thead><tr><th>{{ words.project_name if section == 'projects' else words.display_name }}</th><th>{{ words.owner if section == 'projects' else words.username }}</th><th>{{ words.visibility }}</th><th>{{ words.manage }}</th></tr></thead><tbody>{% for item in items %}<tr><td>{{ item.name if section == 'projects' else item.user.profile.display_name }}</td><td>{{ item.owner.username if section == 'projects' else item.user.username }}</td><td>{{ words.get(item.visibility) }}</td><td><a class="button button-secondary button-small" href="/admin/{{ section }}/{{ item.id if section == 'projects' else item.user_id }}">{{ words.preview }}</a></td></tr>{% endfor %}</tbody></table></div>{% else %}{{ empty_state(words.no_results) }}{% endif %}
+{{ pagination(page, total) }}
+{% endblock %}

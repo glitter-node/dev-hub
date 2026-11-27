@@ -1,11 +1,12 @@
-# pylint: disable=global-statement,redefined-outer-name,unused-argument,unused-argument
-
 import os
 import re
 import json
+import html as html_lib
 import logging
 import threading
 import asyncio
+from xml.etree import ElementTree
+from urllib.parse import urlsplit
 
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from contextlib import asynccontextmanager
@@ -19,22 +20,29 @@ from fastapi.responses import (
     JSONResponse,
     RedirectResponse,
     PlainTextResponse,
+    Response,
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.openapi.docs import get_swagger_ui_html
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy import select
 
 import _conf_ as const
 
 from app.core.config import get_settings
 from app.core.database import make_engine, check_database
 from app.core.security_headers import SecurityHeadersMiddleware, apply_security_headers, docs_csp
-from app.core.web import current_user, has_permission, render
+from app.core.theme import parse_theme_hue
+from app.core.web import CATALOG, current_user, has_permission, render, LANGUAGES
+from app.core.models import Category, DeveloperProfile, Project, Technology, User
+from app.core.security import require_csrf
 from app.modules.auth import setup as auth_router
 from app.modules.accounts import setup as accounts_router
+from app.modules.developer_projects import setup as developer_projects_router
 
 
 ROOT = Path(__file__).resolve().parent
@@ -278,29 +286,49 @@ def is_trusted_bot(user_agent: str) -> bool:
 
 
 _RESTRICTED_RESOURCE_PATHS = frozenset((
-    "/favicon.ico", "/favicon.svg", "/robots.txt", "/sitemap.xml",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/sitemap-content.xml",
 ))
-_SHARED_FAVICON_PATH = "/static/gimg/favicon"
 
 
 def is_restricted_resource(path: str) -> bool:
-    return path in _RESTRICTED_RESOURCE_PATHS or path == _SHARED_FAVICON_PATH or path.startswith(_SHARED_FAVICON_PATH + "/")
+    return path in _RESTRICTED_RESOURCE_PATHS
 
 
 class SharedFaviconFiles(StaticFiles):
     async def get_response(self, path, scope):
-        request = Request(scope)
-        if not await verify_request(request):
-            return PlainTextResponse("Not Found", status_code=404, headers={"Cache-Control": "no-store"})
         if scope["method"] not in ("GET", "HEAD"):
             return await super().get_response(path, scope)
+
         if path == "devhub-site.webmanifest":
-            shared_manifest = Path(const.TEMPLATES_CONTEXT["fav_vdi"]) / path
-            manifest = shared_manifest if shared_manifest.is_file() else ROOT / "resources" / "devhub-site.webmanifest"
+            shared_manifest = (
+                Path(const.TEMPLATES_CONTEXT["fav_vdi"]) / path
+            )
+
+            manifest = (
+                shared_manifest
+                if shared_manifest.is_file()
+                else ROOT / "resources" / "devhub-site.webmanifest"
+            )
+
             if manifest.is_file():
-                return FileResponse(manifest, media_type="application/manifest+json", headers={"Cache-Control": "private, no-store"})
+                return FileResponse(
+                    manifest,
+                    media_type="application/manifest+json",
+                    headers={
+                        "Cache-Control": "public, max-age=86400",
+                    },
+                )
+
         response = await super().get_response(path, scope)
-        response.headers["Cache-Control"] = "private, no-store" if response.status_code < 400 else "no-store"
+
+        response.headers["Cache-Control"] = (
+            "public, max-age=86400"
+            if response.status_code in (200, 206, 304)
+            else "no-store"
+        )
+
         return response
 
 
@@ -384,12 +412,29 @@ async def verify_request(request: Request) -> bool:
 async def restrict_shared_resources(request: Request, call_next):
     path = request.url.path
     restricted = is_restricted_resource(path)
+
     if restricted and not await verify_request(request):
-        logger.info("[resource_access] denied: ip=%s path=%r", getattr(request.state, "client_ip", "unknown"), path[:1024])
-        return PlainTextResponse("Not Found", status_code=404, headers={"Cache-Control": "no-store"})
+        logger.info(
+            "[resource_access] denied: ip=%s path=%r",
+            getattr(request.state, "client_ip", "unknown"),
+            path[:1024],
+        )
+
+        return PlainTextResponse(
+            "Not Found",
+            status_code=404,
+            headers={"Cache-Control": "no-store"},
+        )
+
     response = await call_next(request)
+
     if restricted:
-        response.headers["Cache-Control"] = "private, no-store" if response.status_code < 400 else "no-store"
+        response.headers["Cache-Control"] = (
+            "private, no-store"
+            if response.status_code < 400
+            else "no-store"
+        )
+
     return response
 
 
@@ -463,6 +508,8 @@ def create_app(settings=None):
         openapi_url=None,
     )
 
+    app.state.settings = settings
+
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=settings.allowed_hosts,
@@ -496,34 +543,49 @@ def create_app(settings=None):
     )
 
     templates.env.globals.update(const.TEMPLATES_CONTEXT)
+
     app.include_router(auth_router(templates, settings, factory))
     app.include_router(accounts_router(templates, settings, factory))
+    app.include_router(developer_projects_router(templates, settings, factory))
 
-    @app.get("/projects", include_in_schema=False)
-    def projects(request: Request):
+    @app.get("/about", include_in_schema=False)
+    def about(request: Request):
         with factory() as db:
-            return render(templates, request, settings, db, "page.html", {"kind": "projects"})
+            return render(
+                templates,
+                request,
+                settings,
+                db,
+                "page.html",
+                {"kind": "about"},
+            )
 
-    @app.get("/developers", include_in_schema=False)
-    def developers(request: Request):
-        with factory() as db:
-            return render(templates, request, settings, db, "page.html", {"kind": "developers"})
+    docs_enabled = (
+        settings.api_enabled
+        and settings.api_docs_enabled
+        and settings.api_openapi_enabled
+    )
 
-    docs_enabled = settings.api_enabled and settings.api_docs_enabled and settings.api_openapi_enabled
     if docs_enabled:
         def require_docs_access(request: Request, html: bool = False):
             if settings.api_docs_access == "public":
                 return None
+
             if settings.api_docs_access != "admin":
                 raise HTTPException(404)
+
             with factory() as db:
                 user, _ = current_user(request, db, settings)
+
                 if not user:
                     if html:
                         return RedirectResponse("/login", 303)
+
                     raise HTTPException(401, "login_required")
+
                 if not has_permission(db, user.id, "admin.access"):
                     raise HTTPException(403, "forbidden")
+
             return None
 
         @app.get("/openapi.json", include_in_schema=False)
@@ -534,8 +596,10 @@ def create_app(settings=None):
         @app.get("/docs", include_in_schema=False)
         def swagger_docs(request: Request):
             denial = require_docs_access(request, html=True)
+
             if denial is not None:
                 return denial
+
             response = get_swagger_ui_html(
                 openapi_url="/openapi.json",
                 title=f"{settings.app_name} API",
@@ -543,20 +607,28 @@ def create_app(settings=None):
                 swagger_css_url="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css",
                 swagger_favicon_url="/static/favicon.svg",
             )
+
             body = bytes(response.body).decode("utf-8")
             result = HTMLResponse(body)
+
             request.state.docs_csp = docs_csp(body)
+
             return result
 
         if settings.api_redoc_enabled:
             @app.get("/redoc", include_in_schema=False)
             def redoc_docs(request: Request):
                 denial = require_docs_access(request, html=True)
+
                 if denial is not None:
                     return denial
+
                 body = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{settings.app_name} API</title><link rel="icon" href="/static/favicon.svg"></head><body><redoc spec-url="/openapi.json"></redoc><script src="https://cdn.jsdelivr.net/npm/redoc@2/bundles/redoc.standalone.js"></script></body></html>'
+
                 result = HTMLResponse(body)
+
                 request.state.docs_csp = docs_csp(body)
+
                 return result
 
     @app.middleware("http")
@@ -577,71 +649,199 @@ def create_app(settings=None):
     app.middleware("http")(deny_sensitive_paths)
     app.middleware("http")(validate_client_ip)
 
-    app.add_middleware(SecurityHeadersMiddleware, settings=settings)
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        settings=settings,
+    )
 
     @app.get("/", include_in_schema=False)
     def home(request: Request):
-        locale = request.cookies.get(
-            "devhub_locale",
-            settings.app_locale,
-        )
+        with factory() as db:
+            return render(
+                templates,
+                request,
+                settings,
+                db,
+                "page.html",
+                {"kind": "home"},
+            )
+
+    @app.post("/locale/{locale}", include_in_schema=False)
+    async def change_locale(request: Request, locale: str):
+        form = await request.form()
+        require_csrf(request, form)
 
         if (
             locale not in settings.app_supported_locales
-            or locale not in ("ko", "en", "ja", "zh-CN")
+            or locale not in LANGUAGES
         ):
-            locale = settings.app_fallback_locale
+            raise HTTPException(422, "invalid_input")
 
-        if locale not in ("ko", "en", "ja", "zh-CN"):
-            locale = "en"
+        def persist_locale():
+            with factory.begin() as db:
+                user, _ = current_user(request, db, settings)
 
-        words = json.loads(
-            (ROOT / "lang" / f"{locale}.json").read_text(
-                encoding="utf-8"
-            )
-        )
+                if user:
+                    user.profile.locale = locale
 
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={
-                "settings": settings,
-                "words": words,
-                "locale": locale,
-                "meta_description": words.get("meta_description", ""),
-            },
-        )
+        await run_in_threadpool(persist_locale)
 
-    @app.get("/locale/{locale}", include_in_schema=False)
-    def change_locale(locale: str):
+        destination = str(form.get("next", "/"))
+        parsed = urlsplit(destination)
+
+        if (
+            parsed.scheme
+            or parsed.netloc
+            or not destination.startswith("/")
+            or destination.startswith("//")
+            or "\\" in destination
+        ):
+            destination = "/"
+
         response = RedirectResponse(
-            "/",
+            destination,
             status_code=303,
         )
 
-        if (
-            locale in settings.app_supported_locales
-            and locale in ("ko", "en", "ja", "zh-CN")
-        ):
-            response.set_cookie(
-                "devhub_locale",
-                locale,
-                secure=settings.app_env == "production",
-                httponly=True,
-                samesite="lax",
-                max_age=31536000,
-            )
+        response.set_cookie(
+            "devhub_locale",
+            locale,
+            secure=settings.app_env == "production",
+            httponly=True,
+            samesite="lax",
+            max_age=31536000,
+        )
+
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            response.status_code = 204
+            del response.headers["location"]
+            response.headers["Cache-Control"] = "no-store"
+
+            return response
 
         return response
 
-    @app.get("/theme/{theme}", include_in_schema=False)
-    def change_theme(theme: str):
-        response = RedirectResponse("/", status_code=303)
-        if theme in ("light", "dark", "system"):
-            response.set_cookie(
-                "devhub_theme", theme, secure=settings.app_env == "production",
-                httponly=False, samesite="lax", path="/", max_age=31536000,
+    @app.post("/theme/{theme}", include_in_schema=False)
+    async def change_theme(request: Request, theme: str):
+        form = await request.form()
+        require_csrf(request, form)
+
+        if theme == "hue":
+            values = form.getlist("hue")
+
+            if len(values) != 1:
+                raise HTTPException(422, "invalid_theme_color")
+
+            raw_hue = values[0]
+
+            if raw_hue == "default":
+                hue = None
+
+            else:
+                try:
+                    hue = parse_theme_hue(raw_hue)
+
+                except ValueError:
+                    raise HTTPException(
+                        422,
+                        "invalid_theme_color",
+                    ) from None
+
+            def persist_hue():
+                with factory.begin() as db:
+                    user, _ = current_user(request, db, settings)
+
+                    if user:
+                        user.profile.theme_hue = hue
+
+            await run_in_threadpool(persist_hue)
+
+            destination = str(form.get("next", "/"))
+            parsed = urlsplit(destination)
+
+            if (
+                parsed.scheme
+                or parsed.netloc
+                or not destination.startswith("/")
+                or destination.startswith("//")
+                or "\\" in destination
+            ):
+                destination = "/"
+
+            response = RedirectResponse(
+                destination,
+                status_code=303,
             )
+
+            if hue is None:
+                response.delete_cookie(
+                    "devhub_hue",
+                    path="/",
+                )
+
+            else:
+                response.set_cookie(
+                    "devhub_hue",
+                    str(hue),
+                    secure=settings.app_env == "production",
+                    httponly=True,
+                    samesite="lax",
+                    path="/",
+                    max_age=31536000,
+                )
+
+            if request.headers.get("x-requested-with") == "XMLHttpRequest":
+                response.status_code = 204
+                del response.headers["location"]
+                response.headers["Cache-Control"] = "no-store"
+
+            return response
+
+        if theme not in ("light", "dark", "system"):
+            raise HTTPException(422, "invalid_input")
+
+        def persist_theme():
+            with factory.begin() as db:
+                user, _ = current_user(request, db, settings)
+
+                if user:
+                    user.profile.theme = theme
+
+        await run_in_threadpool(persist_theme)
+
+        destination = str(form.get("next", "/"))
+        parsed = urlsplit(destination)
+
+        if (
+            parsed.scheme
+            or parsed.netloc
+            or not destination.startswith("/")
+            or destination.startswith("//")
+            or "\\" in destination
+        ):
+            destination = "/"
+
+        response = RedirectResponse(
+            destination,
+            status_code=303,
+        )
+
+        response.set_cookie(
+            "devhub_theme",
+            theme,
+            secure=settings.app_env == "production",
+            httponly=True,
+            samesite="lax",
+            max_age=31536000,
+        )
+
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            response.status_code = 204
+            del response.headers["location"]
+            response.headers["Cache-Control"] = "no-store"
+
+            return response
+
         return response
 
     @app.get("/healthz")
@@ -662,28 +862,42 @@ def create_app(settings=None):
         return {"status": "ready"}
 
     @app.get("/favicon.ico", include_in_schema=False)
-    async def favicon(request: Request):
+    async def favicon():
         file_path = const.TEMPLATES_CONTEXT["fav_vro"]
 
         if file_path and os.path.isfile(file_path):
             return FileResponse(
                 file_path,
                 media_type="image/x-icon",
+                headers={
+                    "Cache-Control": "public, max-age=86400",
+                },
             )
 
-        raise HTTPException(status_code=404)
+        return PlainTextResponse(
+            "Not Found",
+            status_code=404,
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/favicon.svg", include_in_schema=False)
-    async def favicon_svg(request: Request):
+    async def favicon_svg():
         file_path = const.TEMPLATES_CONTEXT["svg_vro"]
 
         if file_path and os.path.isfile(file_path):
             return FileResponse(
                 file_path,
                 media_type="image/svg+xml",
+                headers={
+                    "Cache-Control": "public, max-age=86400",
+                },
             )
 
-        raise HTTPException(status_code=404)
+        return PlainTextResponse(
+            "Not Found",
+            status_code=404,
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/robots.txt", include_in_schema=False)
     async def devhub_robots_txt(request: Request):
@@ -697,17 +911,119 @@ def create_app(settings=None):
 
         raise HTTPException(status_code=404)
 
-    @app.get("/sitemap.xml", include_in_schema=False)
-    async def devhub_sitemap_xml(request: Request):
-        file_path = const.DHK_XML
+    def content_sitemap_paths() -> list[str]:
+        with factory() as db:
+            paths = ["/developers", "/projects"]
+            paths += [f"/developers/{username}" for username in db.scalars(select(User.username).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(User.status == "active", DeveloperProfile.visibility == "public")).all()]
+            paths += [f"/projects/{username}/{slug}" for username, slug in db.execute(select(User.username, Project.slug).join(Project, Project.owner_id == User.id).where(User.status == "active", Project.visibility == "public")).all()]
+            paths += [f"/categories/{slug}" for slug in db.scalars(select(Category.slug).where(Category.active.is_(True))).all()]
+            paths += [f"/technologies/{slug}" for slug in db.scalars(select(Technology.slug).where(Technology.active.is_(True))).all()]
+        return paths
 
+    @app.get("/sitemap-content.xml", include_in_schema=False)
+    def devhub_content_sitemap_xml():
+        namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+        ElementTree.register_namespace("", namespace)
+        prefix = f"{{{namespace}}}"
+        root = ElementTree.Element(f"{prefix}urlset")
+        for path in content_sitemap_paths():
+            ElementTree.SubElement(ElementTree.SubElement(root, f"{prefix}url"), f"{prefix}loc").text = settings.base_url.rstrip("/") + path
+        return Response(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml", headers={"Cache-Control": "no-store"})
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def devhub_sitemap_xml(request: Request):
+        file_path = const.DHK_XML
+        namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+        ElementTree.register_namespace("", namespace)
+        prefix = f"{{{namespace}}}"
         if file_path and os.path.isfile(file_path):
-            return FileResponse(
-                file_path,
-                media_type="application/xml",
+            root = ElementTree.parse(file_path).getroot()
+            if root.tag in {f"{prefix}sitemapindex", "sitemapindex"}:
+                if root.tag == "sitemapindex":
+                    prefix = ""
+                content_url = settings.base_url.rstrip("/") + "/sitemap-content.xml"
+                existing_sitemaps = {entry.text for entry in root.findall(f"{prefix}sitemap/{prefix}loc")}
+                if content_url not in existing_sitemaps:
+                    ElementTree.SubElement(ElementTree.SubElement(root, f"{prefix}sitemap"), f"{prefix}loc").text = content_url
+                return Response(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml", headers={"Cache-Control": "no-store"})
+            if root.tag not in {f"{prefix}urlset", "urlset"}:
+                return FileResponse(file_path, media_type="application/xml")
+            if root.tag == "urlset":
+                prefix = ""
+        else:
+            root = ElementTree.Element(f"{prefix}urlset")
+        for entry in list(root.findall(f"{prefix}url")):
+            location = entry.findtext(f"{prefix}loc", default="")
+            if location.startswith(tuple(settings.base_url.rstrip("/") + prefix for prefix in ("/projects/", "/developers/", "/categories/", "/technologies/"))):
+                root.remove(entry)
+        existing = {entry.text for entry in root.findall(f"{prefix}url/{prefix}loc")}
+        for path in content_sitemap_paths():
+            url = settings.base_url.rstrip("/") + path
+            if url not in existing:
+                ElementTree.SubElement(ElementTree.SubElement(root, f"{prefix}url"), f"{prefix}loc").text = url
+        return Response(ElementTree.tostring(root, encoding="utf-8", xml_declaration=True), media_type="application/xml", headers={"Cache-Control": "no-store"})
+
+    @app.exception_handler(HTTPException)
+    async def custom_http_error_handler(
+        request: Request,
+        exc: HTTPException,
+    ):
+        accepts_html = (
+            "text/html"
+            in request.headers.get("accept", "").lower()
+        )
+
+        if not accepts_html:
+            return JSONResponse(
+                {"detail": exc.detail},
+                status_code=exc.status_code,
+                headers={"Cache-Control": "no-store"},
             )
 
-        raise HTTPException(status_code=404)
+        path = request.url.path
+        kind = "home"
+
+        if path in (
+            "/login",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+            "/verify-email",
+            "/verify-new-email",
+        ):
+            kind = path.strip("/").replace("-", "_")
+
+        elif path.startswith("/settings"):
+            kind = "profile"
+
+        elif path.startswith("/admin"):
+            kind = "admin"
+
+        retry_url = {
+            "/login": "/login",
+            "/register": "/register",
+            "/forgot-password": "/forgot-password",
+            "/settings": "/settings",
+        }.get(path)
+
+        with factory() as db:
+            response = render(
+                templates,
+                request,
+                settings,
+                db,
+                "page.html",
+                {
+                    "kind": kind,
+                    "error": str(exc.detail),
+                    "retry_url": retry_url,
+                },
+                exc.status_code,
+            )
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return response
 
     @app.exception_handler(404)
     async def custom_404_handler(request: Request, _exc):
@@ -725,7 +1041,18 @@ def create_app(settings=None):
             path[:1024],
         )
 
-        if is_restricted_resource(path) or path == "/static" or path.startswith("/static/") or path == "/api" or path.startswith("/api/") or path.startswith(("/mailer", "/scan")):
+        if (
+            is_restricted_resource(path)
+            or path == "/static"
+            or path.startswith("/static/")
+            or path == "/api"
+            or path.startswith("/api/")
+            or path == "/media"
+            or path.startswith("/media/")
+            or path in {"/developers", "/projects", "/categories", "/technologies"}
+            or path.startswith(("/developers/", "/projects/", "/categories/", "/technologies/"))
+            or path.startswith(("/mailer", "/scan"))
+        ):
             return PlainTextResponse(
                 "Not Found",
                 status_code=404,
@@ -739,18 +1066,43 @@ def create_app(settings=None):
 
     @app.exception_handler(Exception)
     async def custom_500_handler(request: Request, exc: Exception):
-        logger.error("Unhandled application error: %s", type(exc).__name__)
-        response = PlainTextResponse(
-            "Internal Server Error",
-            status_code=500,
-            headers={"Cache-Control": "no-store"},
+        logger.exception(
+            "Unhandled application error: %s path=%s",
+            type(exc).__name__,
+            request.url.path,
         )
+
+        accepts = request.headers.get("accept", "").lower()
+        if "text/html" in accepts:
+            locale = request.cookies.get("devhub_locale", "en")
+            if locale not in LANGUAGES:
+                locale = "en"
+            words = CATALOG.get(locale, CATALOG["en"])
+            title = html_lib.escape(str(words.get("error", "Error")))
+            message = html_lib.escape(str(words.get("request_failed", "Request failed")))
+            retry = html_lib.escape(str(words.get("retry", "Try again")))
+            app_name = html_lib.escape(settings.app_name)
+            body = (
+                '<!doctype html><html lang="' + html_lib.escape(locale) + '"><head>'
+                '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+                f"<title>{title} · {app_name}</title><link rel=\"stylesheet\" href=\"/static/css/app.css\"></head>"
+                f'<body><main class="container"><section class="panel"><h1>{title}</h1>'
+                f'<p role="alert">{message}</p><a class="button button-secondary" href="/">{retry}</a>'
+                "</section></main></body></html>"
+            )
+            response = HTMLResponse(body, status_code=500, headers={"Cache-Control": "no-store"})
+        elif "application/json" in accepts:
+            response = JSONResponse({"detail": "Internal Server Error"}, status_code=500, headers={"Cache-Control": "no-store"})
+        else:
+            response = PlainTextResponse("Internal Server Error", status_code=500, headers={"Cache-Control": "no-store"})
+
         apply_security_headers(
             response.headers,
             request.scope.get("path", ""),
             settings,
             request.scope.get("scheme", "http"),
         )
+
         return response
 
     return app

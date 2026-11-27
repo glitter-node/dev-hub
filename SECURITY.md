@@ -4,7 +4,13 @@ Production requires an HTTPS base URL, a strong secret key and a MariaDB URL. Ke
 
 Account, session, CSRF and MariaDB-backed rate-limit routes are mounted by `app.main:app`. Their operation requires the foundation migration and manual verification before public launch. Registration stays closed until published policies and the required settings are provided. The active HTTP middleware enforces a CSP without inline scripts or styles.
 
-The current implementation needs independent security review before public launch. In particular, admin listings, comprehensive error handling, email localization, request body streaming limits, and policy publication UI remain incomplete. Retain application logs only as long as operationally necessary; define a retention period with the operator. Do not log secrets or token links.
+The current implementation needs independent security review before public launch. In particular, comprehensive error handling, email localization, request body streaming limits, and policy publication UI remain incomplete. Admin listings and changes require administrator permissions, but need manual verification on the actual MariaDB and proxy stack. Retain application logs only as long as operationally necessary; define a retention period with the operator. Do not log secrets or token links.
+
+CSRF form tokens now contain an HMAC over a browser nonce and the current session cookie; Origin and Fetch Metadata are checked when supplied. Language and theme changes use POST. The nonce cookie is readable only by the server and the signed token is rendered into forms. Changing the secret key invalidates outstanding CSRF tokens and all links built with it. Existing sessions are not cryptographically signed, but their random identifiers are hashed in the database and resolved server side. Email change tokens are one time and stored as hashes. No automated security test or browser validation was run for this change.
+
+CSRF validation checks the session-bound HMAC before Origin handling. An explicit `Origin: null` is accepted only with a valid CSRF signature, `Sec-Fetch-Site: same-origin`, and a host accepted by `TrustedHostMiddleware`; it is not a general allow rule. HTTP and configured public HTTPS origins are compared against the request origin and `BASE_URL`. The reverse proxy must preserve the configured public Host and trusted scheme; no Nginx configuration was changed.
+
+The default Referrer-Policy remains `strict-origin-when-cross-origin`. Login, registration, logout, account, administration and preference routes use `same-origin`; email verification and password reset token routes use `no-referrer` and `no-store`.
 
 ## HTTP headers and CSP
 
@@ -12,13 +18,19 @@ The current implementation needs independent security review before public launc
 
 FastAPI's automatic documentation routes are disabled in the application constructor. When the existing API documentation flags enable them, custom `/docs`, `/redoc`, and `/openapi.json` routes are registered. Swagger and ReDoc pass their generated policy to the outer security middleware; only successful document HTML responses receive `docs_csp()`. Ordinary pages and documentation errors receive `MAIN_CSP`. OAuth2 Redirect is not registered because the service does not use OAuth2 documentation flows.
 
-The current configuration provides enable/disable flags rather than an administrator-only documentation mode. Keep all documentation flags disabled on the public service unless the operator has explicitly reviewed the exposure.
+The documentation routes support the existing `API_DOCS_ACCESS=admin` mode. Keep all documentation flags disabled on the public service unless the operator has explicitly reviewed the exposure and the separate documentation CSP.
 
 The pure ASGI header middleware is the outermost registered user middleware. Starlette's outer `ServerErrorMiddleware` can generate a 500 beyond it, so the application's 500 handler applies the same central header function directly when debug mode is off. Production error responses are generic and uncached; runtime behavior remains to be verified. Starlette's debug traceback response has a separate path and must never be enabled publicly. Nginx-generated 502/504 responses are outside the application. HSTS uses the existing settings and the trusted ASGI HTTPS scheme. The operator must inspect the effective Nginx virtual host for duplicate CSP or HSTS headers and verify `add_header ... always` behavior; a shared Nginx CSP file exists, but its inclusion for this service was not established. No Nginx configuration was changed.
 
 Future external assets should be added only for a verified use case and to the narrowest applicable directive. Keep CSP enforcement enabled in production. If CSP reports are added later, limit their size and rate, redact token-bearing URLs, and define retention before accepting them.
 
 The current `Permissions-Policy` disables camera, microphone, geolocation and payment. Other browser permissions, including WebAuthn credentials, remain unspecified because no current use or compatibility review justifies a blanket block. COEP is absent because cross-origin isolation is not required and the optional documentation UI uses external assets. The local JavaScript has no HTML insertion sinks, but optional documentation vendor code has not been audited for Trusted Types. Documentation rendering and CSP compatibility require a manual browser check.
+
+## v0.2.0 project media
+
+Project and developer images are stored outside `/static` and served through `/media/{id}` after database ownership and visibility checks. Upload code limits bytes and decoded pixels, rejects unsupported or animated formats, then creates a metadata-free WebP copy with a random storage key. Media is sent with `private, no-store` even when public, so application responses are not eligible for long shared caching after a visibility change. The owner and gallery quota checks use database row locks for concurrent uploads. Actual proxy request body limits, filesystem ownership, image decoding behavior, access control and browser caches still require operator and browser verification.
+
+Replacement and deletion keep a `pending_delete` database record until file unlink succeeds. A failed database commit followed by a failed compensating file unlink can leave an untracked file; compare the storage directory against backed-up `media_assets` metadata before any manual cleanup. Legacy `user_profiles.avatar` strings are retained but are not served as managed media. Previously downloaded copies of a public image cannot be revoked.
 
 ## Shared resources and IP access
 

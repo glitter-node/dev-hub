@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Any
+from pathlib import Path
 
-from pydantic import SecretStr, Field
+from pydantic import SecretStr, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Glitter DevHub"
-    app_version: str = "0.1.0"
+    app_version: str = "0.2.0"
     app_env: str = "production"
     app_debug: bool = False
     app_host: str = "127.0.0.1"
@@ -78,9 +78,35 @@ class Settings(BaseSettings):
     smtp_from_name: str = "Glitter DevHub"
 
     log_level: str = "INFO"
+    media_storage_dir: Path = Path("var/media")
+    media_avatar_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1, le=50 * 1024 * 1024)
+    media_cover_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=50 * 1024 * 1024)
+    media_gallery_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=50 * 1024 * 1024)
+    media_max_pixels: int = Field(default=25_000_000, ge=1, le=25_000_000)
+    media_gallery_max_count: int = Field(default=10, ge=1, le=100)
+    media_user_max_bytes: int = Field(default=100 * 1024 * 1024, ge=1, le=10 * 1024 * 1024 * 1024)
+    media_webp_quality: int = Field(default=82, ge=1, le=100)
+    directory_page_size: int = Field(default=20, ge=1, le=100)
+    directory_max_page_size: int = Field(default=100, ge=1, le=100)
 
-    def __init__(self, **data: Any) -> None:
-        super().__init__(**data)
+    @model_validator(mode="after")
+    def validate_environment(self) -> "Settings":
+        if self.app_env not in {"development", "production"}:
+            raise ValueError("APP_ENV must be development or production")
+        if self.app_env == "production":
+            if self.app_debug:
+                raise ValueError("APP_DEBUG must be false in production")
+            if len(self.secret_key.get_secret_value()) < 32 or self.secret_key.get_secret_value() in {"REPLACE_WITH_RANDOM_SECRET", "change-me"}:
+                raise ValueError("Production SECRET_KEY must be a strong random value")
+            if not self.base_url.startswith("https://"):
+                raise ValueError("Production BASE_URL must use HTTPS")
+            if self.registration_enabled and self.auth_email_verification_required and not (self.smtp_host and self.smtp_from_address):
+                raise ValueError("SMTP must be configured when verified registration is enabled")
+        if self.app_locale not in self.app_supported_locales:
+            raise ValueError("APP_LOCALE must be supported")
+        if self.directory_page_size > self.directory_max_page_size:
+            raise ValueError("DIRECTORY_PAGE_SIZE must not exceed DIRECTORY_MAX_PAGE_SIZE")
+        return self
 
 
 @lru_cache(maxsize=1)

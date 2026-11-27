@@ -1,5 +1,3 @@
-# pylint: disable=raise-missing-from,raise-missing-from,import-outside-toplevel
-
 import re
 import smtplib
 import ssl
@@ -12,8 +10,10 @@ from fastapi import APIRouter, Request, HTTPException
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select, or_
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 from app.core.models import User, UserProfile, UserRole, EmailVerificationToken, PasswordResetToken, AuditLog, utcnow
-from app.core.security import hasher, verify_password, issue_session, revoke_sessions, new_token, digest, require_csrf, limit_request
+from app.core.security import hasher, verify_password, issue_session, revoke_sessions, new_token, digest, require_csrf, limit_request, get_session
+from app.core.theme import stored_theme_hue
 from app.core.web import render
 
 log = logging.getLogger(__name__)
@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 def send_mail(settings, recipient, subject, body):
     if not settings.smtp_host or not settings.smtp_from_address:
         raise RuntimeError("SMTP is not configured")
+    if any("\r" in value or "\n" in value for value in (recipient, subject, settings.smtp_from_name, settings.smtp_from_address)):
+        raise ValueError("Invalid mail header")
     message = EmailMessage()
     message["From"] = f"{settings.smtp_from_name} <{settings.smtp_from_address}>"
     message["To"] = recipient
@@ -66,10 +68,11 @@ def setup(templates, settings, factory):
         password = str(form.get("password", ""))
         if not re.fullmatch(r"[a-z0-9_]{3,40}", username) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or len(email) > 254 or not 1 <= len(display_name) <= 100 or not 12 <= len(password) <= 1024 or password != form.get("confirm_password") or form.get("terms") != "on" or form.get("privacy") != "on":
             return page(request, "form.html", {"kind": "register", "error": "invalid_input"}, 422)
+        with factory.begin() as db:
+            limit_request(db, f"register:{client_host(request)}", 5, 3600)
         with factory() as db:
             with db.begin():
                 token = None
-                limit_request(db, f"register:{client_host(request)}", 5, 3600)
                 user = User(username=username, email=email, password_hash=hasher.hash(password), status="pending" if settings.auth_email_verification_required else "active")
                 db.add(user)
                 try:
@@ -85,8 +88,8 @@ def setup(templates, settings, factory):
         if token is not None:
             try:
                 send_mail(settings, email, "Verify your Glitter DevHub email", f"Open {settings.base_url}/verify-email?token={quote(token)} and confirm the action.")
-            except Exception:
-                log.exception("Verification email delivery failed")
+            except Exception as exc:
+                log.error("Verification email delivery failed: %s", type(exc).__name__)
                 return page(request, "form.html", {"kind": "register", "error": "email_failed"}, 503)
         return RedirectResponse("/login?notice=registered", 303)
 
@@ -100,21 +103,39 @@ def setup(templates, settings, factory):
         require_csrf(request, form)
         identity = str(form.get("identity", "")).strip().lower()
         password = str(form.get("password", ""))
+        profile_preferences = None
         with factory() as db:
             with db.begin():
                 limit_request(db, f"login:{client_host(request)}", 10, 900)
-                user = db.scalar(select(User).where(or_(User.username == identity, User.email == identity)))
+                user = db.scalar(select(User).options(selectinload(User.profile)).where(or_(User.username == identity, User.email == identity)))
                 if not user or not verify_password(password, user.password_hash) or user.status != "active" or (settings.auth_email_verification_required and not user.email_verified_at):
                     db.add(AuditLog(action="auth.failed"))
                     return page(request, "form.html", {"kind": "login", "error": "invalid_credentials"}, 401)
+                old_session = get_session(db, request.cookies.get(settings.session_cookie_name))
+                if old_session:
+                    old_session.revoked_at = utcnow()
                 token = issue_session(db, user.id, settings.session_ttl_seconds)
                 user.last_login_at = utcnow()
                 db.add(AuditLog(actor_id=user.id, action="auth.login", target_type="user", target_id=user.id))
+                if user.profile is not None:
+                    profile_preferences = (
+                        user.profile.locale,
+                        user.profile.theme,
+                        stored_theme_hue(user.profile.theme_hue),
+                    )
         destination = str(form.get("next", "/dashboard"))
         if not destination.startswith("/") or destination.startswith("//") or "\\" in destination:
             destination = "/dashboard"
         response = RedirectResponse(destination, 303)
         response.set_cookie(settings.session_cookie_name, token, max_age=settings.session_ttl_seconds, secure=settings.app_env == "production", httponly=True, samesite="lax", path="/")
+        if profile_preferences is not None:
+            locale, theme, hue = profile_preferences
+            response.set_cookie("devhub_locale", locale, secure=settings.app_env == "production", httponly=True, samesite="lax", path="/", max_age=31536000)
+            response.set_cookie("devhub_theme", theme, secure=settings.app_env == "production", httponly=True, samesite="lax", path="/", max_age=31536000)
+            if hue is None:
+                response.delete_cookie("devhub_hue", path="/")
+            else:
+                response.set_cookie("devhub_hue", str(hue), secure=settings.app_env == "production", httponly=True, samesite="lax", path="/", max_age=31536000)
         return response
 
     @router.post("/logout")
@@ -122,7 +143,6 @@ def setup(templates, settings, factory):
         form = anyio.from_thread.run(parse_form, request)
         require_csrf(request, form)
         with factory.begin() as db:
-            from app.core.security import get_session
             session = get_session(db, request.cookies.get(settings.session_cookie_name))
             if session:
                 session.revoked_at = utcnow()
@@ -139,6 +159,8 @@ def setup(templates, settings, factory):
     def verify(request: Request):
         form = anyio.from_thread.run(parse_form, request)
         require_csrf(request, form)
+        with factory.begin() as db:
+            limit_request(db, f"verify:{client_host(request)}", 10, 3600)
         with factory.begin() as db:
             token = db.scalar(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == digest(str(form.get("token", "")))).with_for_update())
             if not token or token.consumed_at or token.expires_at <= utcnow():
@@ -166,8 +188,8 @@ def setup(templates, settings, factory):
         if token is not None:
             try:
                 send_mail(settings, email, "Verify your Glitter DevHub email", f"Open {settings.base_url}/verify-email?token={quote(token)} and confirm the action.")
-            except Exception:
-                log.exception("Verification email delivery failed")
+            except Exception as exc:
+                log.error("Verification email delivery failed: %s", type(exc).__name__)
                 raise HTTPException(503, "email_failed")
         return RedirectResponse("/login?notice=email_requested", 303)
 
@@ -190,8 +212,8 @@ def setup(templates, settings, factory):
         if token is not None:
             try:
                 send_mail(settings, email, "Reset your Glitter DevHub password", f"Open {settings.base_url}/reset-password?token={quote(token)} and confirm the action.")
-            except Exception:
-                log.exception("Password reset email delivery failed")
+            except Exception as exc:
+                log.error("Password reset email delivery failed: %s", type(exc).__name__)
                 raise HTTPException(503, "email_failed")
         return RedirectResponse("/login?notice=email_requested", 303)
 
@@ -203,6 +225,8 @@ def setup(templates, settings, factory):
     def reset(request: Request):
         form = anyio.from_thread.run(parse_form, request)
         require_csrf(request, form)
+        with factory.begin() as db:
+            limit_request(db, f"reset-submit:{client_host(request)}", 10, 3600)
         password = str(form.get("password", ""))
         if not 12 <= len(password) <= 1024 or password != form.get("confirm_password"):
             return page(request, "form.html", {"kind": "reset", "token": form.get("token", ""), "error": "invalid_input"}, 422)

@@ -1,0 +1,17 @@
+{% extends 'layout.html' %}
+{% from 'components.html' import icon %}
+{% block content %}
+<div class="admin-shell">
+  <button class="button button-secondary admin-nav-toggle" type="button" aria-controls="admin-sidebar" aria-expanded="false" data-admin-toggle>{{ icon('menu') }} {{ words.admin }}</button>
+  <aside id="admin-sidebar" class="admin-sidebar" aria-label="{{ words.admin }}"><nav>
+    <a href="/admin"{% if admin_section == 'home' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}{{ words.get('admin_dashboard', words.dashboard) }}</a>
+    {% if admin_permissions.get('users.read') %}<a href="/admin/users"{% if admin_section in ('users','user') %} aria-current="page"{% endif %}>{{ icon('user') }}{{ words.users }}</a>{% endif %}
+    {% if admin_permissions.get('roles.read') %}<a href="/admin/roles"{% if admin_section == 'roles' %} aria-current="page"{% endif %}>{{ icon('shield-check') }}{{ words.roles }}</a>{% endif %}
+    {% if admin_permissions.get('audit.read') %}<a href="/admin/audit-logs"{% if admin_section == 'audit' %} aria-current="page"{% endif %}>{{ icon('scroll-text') }}{{ words.audit }}</a>{% endif %}
+    {% if admin_permissions.get('content.read') %}<a href="/admin/developers"{% if admin_section == 'developers' %} aria-current="page"{% endif %}>{{ icon('user') }}{{ words.developer_profiles }}</a><a href="/admin/projects"{% if admin_section == 'projects' %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.projects }}</a>{% endif %}
+    {% if admin_permissions.get('catalog.read') %}<a href="/admin/catalog/categories"{% if admin_section == 'categories' %} aria-current="page"{% endif %}>{{ icon('dashboard') }}{{ words.categories }}</a><a href="/admin/catalog/technologies"{% if admin_section == 'technologies' %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.technologies }}</a>{% endif %}
+    <a href="/">{{ icon('arrow-left') }}{{ words.return_to_site }}</a>
+  </nav></aside>
+  <div class="admin-content">{% block admin_content %}{% endblock %}</div>
+</div>
+{% endblock %}

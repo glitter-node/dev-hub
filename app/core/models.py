@@ -28,6 +28,7 @@ class UserProfile(Base):
     website_url: Mapped[str | None] = mapped_column(String(500))
     locale: Mapped[str] = mapped_column(String(10), default="ko")
     theme: Mapped[str] = mapped_column(String(10), default="system")
+    theme_hue: Mapped[int | None] = mapped_column(Integer, nullable=True)
     terms_version: Mapped[str | None] = mapped_column(String(40))
     privacy_version: Mapped[str | None] = mapped_column(String(40))
     consented_at: Mapped[datetime | None] = mapped_column(DateTime)
@@ -81,6 +82,15 @@ class PasswordResetToken(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime)
 
+class EmailChangeToken(Base):
+    __tablename__ = "email_change_tokens"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    new_email: Mapped[str] = mapped_column(String(254))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -95,3 +105,114 @@ class RateLimit(Base):
     key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime)
     count: Mapped[int] = mapped_column(Integer)
+
+class DeveloperProfile(Base):
+    __tablename__ = "developer_profiles"
+    __table_args__ = (Index("ix_developer_profiles_visibility_updated", "visibility", "updated_at", "user_id"),)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    headline: Mapped[str] = mapped_column(String(160), default="")
+    location: Mapped[str] = mapped_column(String(120), default="")
+    company: Mapped[str] = mapped_column(String(120), default="")
+    visibility: Mapped[str] = mapped_column(String(10), default="private")
+    avatar_media_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+    avatar_media: Mapped["MediaAsset | None"] = relationship(foreign_keys=[avatar_media_id])
+
+class DeveloperLink(Base):
+    __tablename__ = "developer_links"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("developer_profiles.user_id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    url: Mapped[str] = mapped_column(String(500))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+class Technology(Base):
+    __tablename__ = "technologies"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(100))
+    slug: Mapped[str] = mapped_column(String(100), unique=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(Text, default="")
+    website_url: Mapped[str | None] = mapped_column(String(500))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+class Category(Base):
+    __tablename__ = "categories"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(100))
+    slug: Mapped[str] = mapped_column(String(100), unique=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    icon: Mapped[str | None] = mapped_column(String(40))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+class DeveloperTechnology(Base):
+    __tablename__ = "developer_technologies"
+    __table_args__ = (Index("ix_developer_technologies_technology_id", "technology_id"),)
+    user_id: Mapped[int] = mapped_column(ForeignKey("developer_profiles.user_id"), primary_key=True)
+    technology_id: Mapped[int] = mapped_column(ForeignKey("technologies.id"), primary_key=True)
+
+class MediaAsset(Base):
+    __tablename__ = "media_assets"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    storage_key: Mapped[str] = mapped_column(String(80), unique=True)
+    original_name: Mapped[str] = mapped_column(String(255))
+    input_mime: Mapped[str] = mapped_column(String(40))
+    encoded_mime: Mapped[str] = mapped_column(String(40), default="image/webp")
+    file_size: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(20), default="active", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class Project(Base):
+    __tablename__ = "projects"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "slug", name="uq_projects_owner_slug"),
+        Index("ix_projects_visibility_published", "visibility", "published_at", "id"),
+        Index("ix_projects_owner_updated", "owner_id", "updated_at", "id"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    slug: Mapped[str] = mapped_column(String(100))
+    summary: Mapped[str] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text, default="")
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"), nullable=True, index=True)
+    cover_media_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"), nullable=True)
+    repository_url: Mapped[str | None] = mapped_column(String(500))
+    website_url: Mapped[str | None] = mapped_column(String(500))
+    demo_url: Mapped[str | None] = mapped_column(String(500))
+    documentation_url: Mapped[str | None] = mapped_column(String(500))
+    license_name: Mapped[str] = mapped_column(String(100), default="")
+    development_status: Mapped[str] = mapped_column(String(20), default="development")
+    visibility: Mapped[str] = mapped_column(String(10), default="private")
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    owner: Mapped[User] = relationship(foreign_keys=[owner_id])
+    category: Mapped[Category | None] = relationship()
+    cover_media: Mapped[MediaAsset | None] = relationship(foreign_keys=[cover_media_id])
+
+class ProjectTechnology(Base):
+    __tablename__ = "project_technologies"
+    __table_args__ = (Index("ix_project_technologies_technology_id", "technology_id"),)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    technology_id: Mapped[int] = mapped_column(ForeignKey("technologies.id"), primary_key=True)
+
+class ProjectImage(Base):
+    __tablename__ = "project_images"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    media_id: Mapped[int] = mapped_column(ForeignKey("media_assets.id"), unique=True)
+    alt_text: Mapped[str] = mapped_column(String(200), default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    media: Mapped[MediaAsset] = relationship()

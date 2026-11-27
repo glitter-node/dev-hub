@@ -1,0 +1,9 @@
+{% extends 'layout.html' %}
+{% from 'components.html' import empty_state with context %}
+{% from 'project_cards.html' import card, pagination with context %}
+{% block content %}
+<header class="page-header"><h1>{{ heading or words.project_directory }}</h1></header>
+{% if not heading %}<form class="filter-form card" method="get" action="/projects"><label>{{ words.category }}<select name="category"><option value="">{{ words.all }}</option>{% for category in categories %}<option value="{{ category.slug }}"{% if request.query_params.get('category') == category.slug %} selected{% endif %}>{{ category_name(category) }}</option>{% endfor %}</select></label><label>{{ words.technology_stack }}<select name="technology"><option value="">{{ words.all }}</option>{% for technology in technologies %}<option value="{{ technology.slug }}"{% if request.query_params.get('technology') == technology.slug %} selected{% endif %}>{{ technology.name }}</option>{% endfor %}</select></label><label>{{ words.development_status }}<select name="status"><option value="">{{ words.all }}</option>{% for status in statuses %}<option value="{{ status }}"{% if request.query_params.get('status') == status %} selected{% endif %}>{{ words.get('status_' ~ status) }}</option>{% endfor %}</select></label><button class="button button-primary">{{ words.search }}</button></form>{% endif %}
+{% if projects %}<div class="directory-grid">{% for project in projects %}{{ card(project, project_technologies[project.id]) }}{% endfor %}</div>{% else %}{{ empty_state(words.no_results) }}{% endif %}
+{{ pagination(page, total) }}
+{% endblock %}

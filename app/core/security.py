@@ -1,12 +1,14 @@
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
+from urllib.parse import urlsplit
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, VerificationError
 from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.dialects.mysql import insert
-from app.core.models import User, UserSession, RateLimit, utcnow
+from app.core.models import UserSession, RateLimit, utcnow
 
 hasher = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=2)
 
@@ -40,13 +42,34 @@ def revoke_sessions(db, user_id: int):
     db.execute(update(UserSession).where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None)).values(revoked_at=utcnow()))
 
 def csrf_token(request):
-    token = request.cookies.get("devhub_csrf")
-    return token if token and len(token) >= 32 else new_token()
+    nonce = request.cookies.get("devhub_csrf", "")
+    if len(nonce) < 32 or len(nonce) > 128:
+        nonce = new_token()
+    secret = request.app.state.settings.secret_key.get_secret_value().encode()
+    session = request.cookies.get(request.app.state.settings.session_cookie_name, "")
+    signature = hmac.new(secret, f"{nonce}:{session}".encode(), hashlib.sha256).hexdigest()
+    return nonce, signature
 
 def require_csrf(request, form):
     cookie = request.cookies.get("devhub_csrf", "")
     submitted = str(form.get("csrf_token", ""))
-    if not cookie or not secrets.compare_digest(cookie, submitted):
+    nonce, expected = csrf_token(request)
+    if not cookie or nonce != cookie or not secrets.compare_digest(expected, submitted):
+        raise HTTPException(400, "csrf_invalid")
+    origin = request.headers.get("origin")
+    if origin:
+        parsed = urlsplit(origin)
+        request_origin = f"{request.url.scheme}://{request.url.netloc}"
+        configured = urlsplit(request.app.state.settings.base_url)
+        configured_origin = f"{configured.scheme}://{configured.netloc}"
+        if origin == "null":
+            same_origin_fetch = request.headers.get("sec-fetch-site") == "same-origin"
+            trusted_host = request.url.hostname in request.app.state.settings.allowed_hosts
+            if not same_origin_fetch or not trusted_host:
+                raise HTTPException(400, "csrf_invalid")
+        elif parsed.scheme not in ("http", "https") or origin not in {request_origin, configured_origin}:
+            raise HTTPException(400, "csrf_invalid")
+    if request.headers.get("sec-fetch-site") == "cross-site":
         raise HTTPException(400, "csrf_invalid")
 
 def limit_request(db, key: str, maximum: int, seconds: int):
