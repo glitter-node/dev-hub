@@ -1,0 +1,9 @@
+{
+  "language": "언어",
+  "meta_description": "Glitter DevHub는 개발자들이 프로젝트와 오픈소스를 발견하고 공유하며, 개발 경험과 기술 정보를 나누는 개발자 커뮤니티입니다.",
+  "title": "개발자의 프로젝트를 발견하세요",
+  "subtitle": "프로젝트와 개발자, 오픈소스를 위한 공간입니다.",
+  "projects": "프로젝트",
+  "empty": "프로젝트 탐색 기능을 준비하고 있습니다.",
+  "home":"홈","developers":"개발자","dashboard":"대시보드","settings":"설정","admin":"관리","sign_in":"로그인","sign_out":"로그아웃","sign_up":"회원가입","theme":"테마","coming_soon":"준비 중입니다","sessions":"세션","revoke":"폐기","revoke_others":"다른 세션 폐기","admin_readonly":"관리 개요","users":"회원","roles":"역할","audit":"감사 기록","error":"오류","request_failed":"요청을 처리할 수 없습니다","register":"회원가입","login":"로그인","verify":"이메일 인증","forgot":"비밀번호 찾기","reset":"비밀번호 재설정","profile":"프로필","password":"비밀번호","submit":"확인","invalid_input":"입력 내용을 확인하세요.","account_exists":"이미 존재하는 계정입니다.","invalid_credentials":"로그인 정보를 확인하세요.","email_failed":"메일 발송에 실패했습니다.","token_invalid":"링크가 유효하지 않거나 만료되었습니다.","csrf_invalid":"유효하지 않은 요청입니다.","rate_limited":"요청이 너무 많습니다.","forbidden":"접근 권한이 없습니다."
+}

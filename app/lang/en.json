@@ -1,0 +1,9 @@
+{
+  "language": "Language",
+  "meta_description": "Glitter DevHub is a developer community where people discover and share projects and open source, and exchange development experience and technical knowledge.",
+  "title": "Discover what developers build",
+  "subtitle": "A home for projects, developers and open source.",
+  "projects": "Projects",
+  "empty": "Project discovery is coming soon.",
+  "home":"Home","developers":"Developers","dashboard":"Dashboard","settings":"Settings","admin":"Admin","sign_in":"Sign in","sign_out":"Sign out","sign_up":"Sign up","theme":"Theme","coming_soon":"Coming soon","sessions":"Sessions","revoke":"Revoke","revoke_others":"Revoke other sessions","admin_readonly":"Administration overview","users":"Users","roles":"Roles","audit":"Audit logs","error":"Error","request_failed":"Request failed","register":"Sign up","login":"Sign in","verify":"Verify email","forgot":"Forgot password","reset":"Reset password","profile":"Profile","password":"Password","submit":"Submit","invalid_input":"Check the information entered.","account_exists":"Account already exists.","invalid_credentials":"Invalid credentials.","email_failed":"Email delivery failed. Try again later.","token_invalid":"The link is invalid or expired.","csrf_invalid":"Invalid form request.","rate_limited":"Too many requests. Try again later.","forbidden":"Access denied."
+}

@@ -1,0 +1,9 @@
+{
+  "language": "语言",
+  "meta_description": "Glitter DevHub 是一个开发者社区，帮助开发者发现和分享项目与开源内容，并交流开发经验和技术信息。",
+  "title": "发现开发者的项目",
+  "subtitle": "面向项目、开发者和开源的空间。",
+  "projects": "项目",
+  "empty": "项目发现功能即将推出。",
+  "home":"首页","developers":"开发者","dashboard":"控制台","settings":"设置","admin":"管理","sign_in":"登录","sign_out":"退出登录","sign_up":"注册","theme":"主题","coming_soon":"即将推出","sessions":"会话","revoke":"撤销","revoke_others":"撤销其他会话","admin_readonly":"管理概览","users":"用户","roles":"角色","audit":"审计日志","error":"错误","request_failed":"无法处理请求","register":"注册","login":"登录","verify":"验证邮箱","forgot":"忘记密码","reset":"重置密码","profile":"个人资料","password":"密码","submit":"提交","invalid_input":"请检查输入。","account_exists":"账户已存在。","invalid_credentials":"登录信息无效。","email_failed":"邮件发送失败。","token_invalid":"链接无效或已过期。","csrf_invalid":"请求无效。","rate_limited":"请求过于频繁。","forbidden":"没有访问权限。"
+}

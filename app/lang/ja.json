@@ -1,0 +1,9 @@
+{
+  "language": "言語",
+  "meta_description": "Glitter DevHubは、開発者がプロジェクトやオープンソースを発見・共有し、開発経験と技術情報を交換するためのコミュニティです。",
+  "title": "開発者のプロジェクトを発見",
+  "subtitle": "プロジェクト、開発者、オープンソースのための場所。",
+  "projects": "プロジェクト",
+  "empty": "プロジェクト検索は準備中です。",
+  "home":"ホーム","developers":"開発者","dashboard":"ダッシュボード","settings":"設定","admin":"管理","sign_in":"ログイン","sign_out":"ログアウト","sign_up":"登録","theme":"テーマ","coming_soon":"準備中","sessions":"セッション","revoke":"無効化","revoke_others":"他のセッションを無効化","admin_readonly":"管理概要","users":"ユーザー","roles":"ロール","audit":"監査ログ","error":"エラー","request_failed":"要求を処理できません","register":"登録","login":"ログイン","verify":"メール確認","forgot":"パスワードを忘れた","reset":"パスワード再設定","profile":"プロフィール","password":"パスワード","submit":"送信","invalid_input":"入力を確認してください。","account_exists":"アカウントが既に存在します。","invalid_credentials":"認証情報が正しくありません。","email_failed":"メール送信に失敗しました。","token_invalid":"リンクが無効か期限切れです。","csrf_invalid":"無効な要求です。","rate_limited":"要求が多すぎます。","forbidden":"アクセス権がありません。"
+}
