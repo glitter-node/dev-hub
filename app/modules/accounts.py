@@ -9,7 +9,7 @@ from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
-from app.core.models import AuditLog, User, UserSession, UserRole, RolePermission, Permission, EmailChangeToken, DeveloperProfile, Project, MediaAsset, utcnow, Role
+from app.core.models import AuditLog, User, UserSession, UserRole, RolePermission, Permission, EmailChangeToken, DeveloperFollow, DeveloperProfile, Project, ProjectBookmark, ProjectLike, MediaAsset, utcnow, Role
 from app.core.security import hasher, require_csrf, revoke_sessions, verify_password, new_token, digest, limit_request
 from app.core.web import LANGUAGES, current_user, has_permission, render
 from app.modules.auth import send_mail
@@ -33,7 +33,11 @@ def setup(templates, settings, factory):
                 completed = sum(bool(value) for value in (developer.headline if developer else None, user.profile.bio, developer.location if developer else None, developer.company if developer else None, user.profile.website_url, developer.avatar_media_id if developer else None))
                 media_usage = db.scalar(select(func.coalesce(func.sum(MediaAsset.file_size), 0)).where(MediaAsset.owner_id == user.id)) or 0
                 media_limit = max(1, settings.media_user_max_bytes)
+                visible_developers = select(DeveloperProfile.user_id).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", User.status == "active")
+                visible_projects = select(Project.id).join(User, User.id == Project.owner_id).where(Project.visibility == "public", User.status == "active")
+                social_counts = {"followers": db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.following_id == user.id, DeveloperFollow.follower_id.in_(visible_developers))) or 0, "following": db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.follower_id == user.id, DeveloperFollow.following_id.in_(visible_developers))) or 0, "likes": db.scalar(select(func.count(ProjectLike.id)).where(ProjectLike.user_id == user.id, ProjectLike.project_id.in_(visible_projects))) or 0, "bookmarks": db.scalar(select(func.count(ProjectBookmark.id)).where(ProjectBookmark.user_id == user.id, ProjectBookmark.project_id.in_(visible_projects))) or 0}
                 context.update({"developer": developer, "project_counts": counts, "profile_completion": round(completed * 100 / 6), "recent_projects": db.scalars(select(Project).where(Project.owner_id == user.id).order_by(Project.updated_at.desc(), Project.id.desc()).limit(5)).all(), "media_usage": media_usage, "media_usage_percent": min(100, round(media_usage * 100 / media_limit))})
+                context["social_counts"] = social_counts
             return render(templates, request, settings, db, "dashboard.html" if kind == "dashboard" else "form.html", context)
 
     @router.get("/dashboard")
@@ -312,8 +316,8 @@ def setup(templates, settings, factory):
                 statistics["total"] = db.scalar(select(func.count()).select_from(User))
                 recent_users = db.scalars(select(User).order_by(User.created_at.desc()).limit(5)).all()
                 recent_audit = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(5)).all()
-                return render(templates, request, settings, db, "admin.html", {"admin_section": "home", "statistics": statistics, "recent_users": recent_users, "recent_audit": recent_audit, "admin_permissions": {name: has_permission(db, user.id, name) for name in ("users.read", "users.manage", "roles.read", "roles.manage", "audit.read", "catalog.read", "content.read")}})
-            extra = {"items": [item for item in items if item], "admin_section": "user" if item_id is not None else section, "admin_permissions": {name: has_permission(db, user.id, name) for name in ("users.read", "users.manage", "roles.read", "roles.manage", "audit.read", "catalog.read", "content.read")}}
+                return render(templates, request, settings, db, "admin.html", {"admin_section": "home", "statistics": statistics, "recent_users": recent_users, "recent_audit": recent_audit, "admin_permissions": {name: has_permission(db, user.id, name) for name in ("users.read", "users.manage", "roles.read", "roles.manage", "audit.read", "catalog.read", "content.read", "social.read")}})
+            extra = {"items": [item for item in items if item], "admin_section": "user" if item_id is not None else section, "admin_permissions": {name: has_permission(db, user.id, name) for name in ("users.read", "users.manage", "roles.read", "roles.manage", "audit.read", "catalog.read", "content.read", "social.read")}}
             if section == "users":
                 extra["developer_avatars"] = developer_avatars
             if item_id is not None:

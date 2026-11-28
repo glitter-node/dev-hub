@@ -369,3 +369,20 @@ for (const picker of document.querySelectorAll('[data-file-picker]')) {
 }
 
 restoreFormState();
+
+const backToTop = document.querySelector('[data-back-to-top]');
+if (backToTop) {
+  let scrollFrame = null;
+  const syncBackToTop = () => {
+    backToTop.hidden = window.scrollY < 200;
+    scrollFrame = null;
+  };
+  window.addEventListener('scroll', () => {
+    if (scrollFrame === null) scrollFrame = requestAnimationFrame(syncBackToTop);
+  }, { passive: true });
+  window.addEventListener('pageshow', syncBackToTop);
+  backToTop.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  syncBackToTop();
+}

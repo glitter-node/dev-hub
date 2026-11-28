@@ -1,0 +1,8 @@
+{% extends 'layout.html' %}
+{% from 'project_cards.html' import pagination with context %}
+{% from 'components.html' import empty_state with context %}
+{% block content %}
+<h1>{{ owner.user.profile.display_name }} · {{ words.followers if section == 'followers' else words.following }}</h1>
+{% if profiles %}<div class="directory-grid">{% for profile in profiles %}<article class="card"><h2><a href="/developers/{{ profile.user.username }}">{{ profile.user.profile.display_name }}</a></h2><p>@{{ profile.user.username }}</p></article>{% endfor %}</div>{% else %}{{ empty_state(words.no_social_items) }}{% endif %}
+{{ pagination(page, total) }}
+{% endblock %}

@@ -28,8 +28,8 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select
+from sqlalchemy.orm import selectinload, sessionmaker
+from sqlalchemy import func, select
 
 import _conf_ as const
 
@@ -37,12 +37,13 @@ from app.core.config import get_settings
 from app.core.database import make_engine, check_database
 from app.core.security_headers import SecurityHeadersMiddleware, apply_security_headers, docs_csp
 from app.core.theme import parse_theme_hue
-from app.core.web import CATALOG, current_user, has_permission, render, LANGUAGES
-from app.core.models import Category, DeveloperProfile, Project, Technology, User
+from app.core.web import CATALOG, current_user, has_permission, locale_for, render, LANGUAGES
+from app.core.models import Category, DeveloperProfile, Project, ProjectLike, Technology, User
 from app.core.security import require_csrf
 from app.modules.auth import setup as auth_router
 from app.modules.accounts import setup as accounts_router
-from app.modules.developer_projects import setup as developer_projects_router
+from app.modules.developer_projects import setup as developer_projects_router, technology_map
+from app.modules.discovery_social import setup as discovery_social_router
 
 
 ROOT = Path(__file__).resolve().parent
@@ -547,6 +548,7 @@ def create_app(settings=None):
     app.include_router(auth_router(templates, settings, factory))
     app.include_router(accounts_router(templates, settings, factory))
     app.include_router(developer_projects_router(templates, settings, factory))
+    app.include_router(discovery_social_router(templates, settings, factory))
 
     @app.get("/about", include_in_schema=False)
     def about(request: Request):
@@ -657,13 +659,20 @@ def create_app(settings=None):
     @app.get("/", include_in_schema=False)
     def home(request: Request):
         with factory() as db:
+            latest_query = select(Project).join(User, User.id == Project.owner_id).where(Project.visibility == "public", User.status == "active")
+            latest_projects = db.scalars(latest_query.options(selectinload(Project.owner).selectinload(User.profile), selectinload(Project.category)).order_by(Project.published_at.desc(), Project.id.desc()).limit(6)).all()
+            popular_counts = select(ProjectLike.project_id.label("project_id"), func.count(ProjectLike.id).label("like_count")).join(User, User.id == ProjectLike.user_id).where(User.status == "active").group_by(ProjectLike.project_id).subquery()
+            popular_query = select(Project).join(User, User.id == Project.owner_id).outerjoin(popular_counts, popular_counts.c.project_id == Project.id).where(Project.visibility == "public", User.status == "active").order_by(func.coalesce(popular_counts.c.like_count, 0).desc(), Project.id.desc())
+            popular_projects = db.scalars(popular_query.options(selectinload(Project.owner).selectinload(User.profile), selectinload(Project.category)).limit(6)).all()
+            developers = db.scalars(select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", User.status == "active").options(selectinload(DeveloperProfile.user).selectinload(User.profile)).order_by(DeveloperProfile.updated_at.desc(), DeveloperProfile.user_id.desc()).limit(6)).all()
+            project_ids = list({item.id for item in latest_projects + popular_projects})
             return render(
                 templates,
                 request,
                 settings,
                 db,
                 "page.html",
-                {"kind": "home"},
+                {"kind": "home", "latest_projects": latest_projects, "popular_projects": popular_projects, "developers": developers, "project_technologies": technology_map(db, project_ids), "category_name": lambda category: category.name, "page_title": CATALOG[locale_for(request, settings, current_user(request, db, settings)[0])]["home"]},
             )
 
     @app.post("/locale/{locale}", include_in_schema=False)

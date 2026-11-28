@@ -9,7 +9,7 @@ from app.core.theme import DEFAULT_THEME_HUE, stored_theme_hue
 
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = {"ko": "한국어", "en": "English", "ja": "日本語", "zh-CN": "简体中文"}
-CATALOG = {code: {**json.loads((ROOT / "lang" / f"{code}.json").read_text(encoding="utf-8")), **json.loads((ROOT / "lang" / "developer_project" / f"{code}.json").read_text(encoding="utf-8"))} for code in LANGUAGES}
+CATALOG = {code: {**json.loads((ROOT / "lang" / f"{code}.json").read_text(encoding="utf-8")), **json.loads((ROOT / "lang" / "developer_project" / f"{code}.json").read_text(encoding="utf-8")), **json.loads((ROOT / "lang" / "discovery_social" / f"{code}.json").read_text(encoding="utf-8"))} for code in LANGUAGES}
 
 def utc_iso(value: datetime | None) -> str | None:
     if value is None:

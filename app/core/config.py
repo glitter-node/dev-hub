@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Glitter DevHub"
-    app_version: str = "0.2.0"
+    app_version: str = "0.3.0"
     app_env: str = "production"
     app_debug: bool = False
     app_host: str = "127.0.0.1"

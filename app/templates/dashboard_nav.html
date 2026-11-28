@@ -1,7 +1,16 @@
 {% from 'components.html' import icon with context %}
 <nav class="dashboard-nav" aria-label="{{ words.dashboard }}">
-  <a href="/dashboard"{% if request.url.path == '/dashboard' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}{{ words.overview }}</a>
-  <a href="/dashboard/profile"{% if request.url.path == '/dashboard/profile' or request.url.path == '/dashboard/profile/preview' %} aria-current="page"{% endif %}>{{ icon('user') }}{{ words.developer_profile }}</a>
-  <a href="/dashboard/projects"{% if request.url.path.startswith('/dashboard/projects') %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.my_projects }}</a>
-  <a href="/settings/profile"{% if request.url.path.startswith('/settings') %} aria-current="page"{% endif %}>{{ icon('settings') }}{{ words.account_settings }}</a>
+  <div class="dashboard-nav-group"><h2>{{ words.management }}</h2><div class="dashboard-nav-links">
+    <a href="/dashboard"{% if request.url.path == '/dashboard' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}{{ words.overview }}</a>
+    <a href="/dashboard/profile"{% if request.url.path == '/dashboard/profile' or request.url.path == '/dashboard/profile/preview' %} aria-current="page"{% endif %}>{{ icon('user') }}{{ words.developer_profile }}</a>
+    <a href="/dashboard/projects"{% if request.url.path.startswith('/dashboard/projects') %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.my_projects }}</a>
+    <a href="/settings/profile"{% if request.url.path.startswith('/settings') %} aria-current="page"{% endif %}>{{ icon('settings') }}{{ words.account_settings }}</a>
+  </div></div>
+  <div class="dashboard-nav-group"><h2>{{ words.social }}</h2><div class="dashboard-nav-links">
+    <a href="/dashboard/social/feed"{% if request.url.path == '/dashboard/social/feed' %} aria-current="page"{% endif %}>{{ icon('activity') }}{{ words.activity_feed }}</a>
+    <a href="/dashboard/social/following"{% if request.url.path == '/dashboard/social/following' %} aria-current="page"{% endif %}>{{ icon('user-check') }}{{ words.following }}</a>
+    <a href="/dashboard/social/followers"{% if request.url.path == '/dashboard/social/followers' %} aria-current="page"{% endif %}>{{ icon('users') }}{{ words.followers }}</a>
+    <a href="/dashboard/social/likes"{% if request.url.path == '/dashboard/social/likes' %} aria-current="page"{% endif %}>{{ icon('heart') }}{{ words.liked_projects }}</a>
+    <a href="/dashboard/social/bookmarks"{% if request.url.path == '/dashboard/social/bookmarks' %} aria-current="page"{% endif %}>{{ icon('bookmark') }}{{ words.bookmarks }}</a>
+  </div></div>
 </nav>

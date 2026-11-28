@@ -4,14 +4,15 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from app.core.media import clean_retired_media, encode_image, media_path, open_media, read_image_upload, retire_media, used_bytes, write_media
-from app.core.models import AuditLog, Category, DeveloperLink, DeveloperProfile, DeveloperTechnology, MediaAsset, Project, ProjectImage, ProjectTechnology, Technology, User, UserProfile, utcnow
+from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperLink, DeveloperProfile, DeveloperTechnology, MediaAsset, Project, ProjectBookmark, ProjectImage, ProjectLike, ProjectTechnology, SocialActivity, Technology, User, UserProfile, utcnow
+from app.modules.discovery_social import developer_search, follower_counts, like_pattern, page_values, project_like_counts, project_search, record_activity, search_term
 from app.core.security import require_csrf
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
 
@@ -97,18 +98,31 @@ def technology_map(db, project_ids: list[int]) -> dict[int, list[Technology]]:
     return result
 
 
+def likes_map(db, project_ids: list[int]) -> dict[int, int]:
+    if not project_ids:
+        return {}
+    return dict(db.execute(select(ProjectLike.project_id, func.count(ProjectLike.id)).join(User, User.id == ProjectLike.user_id).where(ProjectLike.project_id.in_(project_ids), User.status == "active").group_by(ProjectLike.project_id)).all())
+
+
 def setup(templates, settings, factory):
     router = APIRouter(include_in_schema=False)
 
     def render_page(request, db, name, extra=None, status_code=200):
         context = dict(extra or {})
         viewer, _ = current_user(request, db, settings)
+        project_ids = [item.id for item in context.get("projects", [])]
+        if viewer and project_ids:
+            context["liked_ids"] = set(db.scalars(select(ProjectLike.project_id).where(ProjectLike.user_id == viewer.id, ProjectLike.project_id.in_(project_ids))).all())
+            context["bookmarked_ids"] = set(db.scalars(select(ProjectBookmark.project_id).where(ProjectBookmark.user_id == viewer.id, ProjectBookmark.project_id.in_(project_ids))).all())
+        profile_ids = [item.user_id for item in context.get("profiles", [])]
+        if viewer and profile_ids:
+            context["followed_ids"] = set(db.scalars(select(DeveloperFollow.following_id).where(DeveloperFollow.follower_id == viewer.id, DeveloperFollow.following_id.in_(profile_ids))).all())
         words = CATALOG[locale_for(request, settings, viewer)]
         context["category_name"] = lambda category: category_label(category, words)
         if request.url.path.startswith(("/developers", "/projects", "/categories", "/technologies")):
             context["canonical_url"] = settings.base_url.rstrip("/") + request.url.path
         if request.url.path.startswith("/admin"):
-            context["admin_permissions"] = {permission: bool(viewer and has_permission(db, viewer.id, permission)) for permission in ("users.read", "roles.read", "audit.read", "catalog.read", "catalog.manage", "content.read")}
+            context["admin_permissions"] = {permission: bool(viewer and has_permission(db, viewer.id, permission)) for permission in ("users.read", "roles.read", "audit.read", "catalog.read", "catalog.manage", "content.read", "social.read", "social.manage")}
             context["admin_section"] = request.url.path.split("/")[3] if request.url.path.startswith("/admin/catalog/") else request.url.path.split("/")[2]
         response = render(templates, request, settings, db, name, context, status_code)
         if request.url.path.startswith("/dashboard") or request.url.path.startswith("/admin"):
@@ -117,42 +131,85 @@ def setup(templates, settings, factory):
 
     def public_projects(request, db, base_query=None, heading=None):
         query = base_query if base_query is not None else project_query(False).join(User, Project.owner_id == User.id).where(Project.visibility == "public", User.status == "active")
+        term = search_term(request)
         category_slug = request.query_params.get("category", "")
-        technology_slug = request.query_params.get("technology", "")
+        technology_slugs = [value for value in request.query_params.getlist("technology") if value]
+        if len(technology_slugs) > 50 or any(len(value) > 100 for value in technology_slugs):
+            raise HTTPException(422, "invalid_input")
         status = request.query_params.get("status", "")
+        if term and base_query is None:
+            query = project_search(query, term)
         if category_slug and base_query is None:
-            query = query.join(Category, Project.category_id == Category.id).where(Category.slug == category_slug)
-        if technology_slug and base_query is None:
-            query = query.join(ProjectTechnology, ProjectTechnology.project_id == Project.id).join(Technology, Technology.id == ProjectTechnology.technology_id).where(Technology.slug == technology_slug)
+            query = query.where(Project.category_id == select(Category.id).where(Category.slug == category_slug).scalar_subquery())
+        if technology_slugs and base_query is None:
+            query = query.where(select(ProjectTechnology.project_id).join(Technology).where(ProjectTechnology.project_id == Project.id, Technology.slug.in_(technology_slugs)).exists())
         if status and base_query is None:
             if status not in STATUSES:
                 raise HTTPException(422, "invalid_input")
             query = query.where(Project.development_status == status)
         count = db.scalar(select(func.count()).select_from(query.with_only_columns(Project.id).order_by().subquery())) or 0
-        page = page_number(request)
-        items = db.scalars(eager_projects(query).order_by(Project.published_at.desc(), Project.id.desc()).limit(settings.directory_page_size).offset((page - 1) * settings.directory_page_size)).all()
-        return render_page(request, db, "project_list.html", {"projects": items, "project_technologies": technology_map(db, [item.id for item in items]), "categories": db.scalars(select(Category).where(Category.active.is_(True)).order_by(Category.sort_order, Category.id)).all(), "technologies": db.scalars(select(Technology).where(Technology.active.is_(True)).order_by(Technology.sort_order, Technology.id)).all(), "statuses": sorted(STATUSES), "page": page, "total": count, "heading": heading, "page_title": heading or CATALOG[locale_for(request, settings, current_user(request, db, settings)[0])]["project_directory"]})
+        page, size = page_values(request)
+        sort = request.query_params.get("sort", "newest")
+        if sort not in {"relevance", "newest", "updated", "popular", "name"} or (sort == "relevance" and not term):
+            sort = "newest"
+        likes = project_like_counts()
+        if sort == "popular":
+            query = query.outerjoin(likes, likes.c.project_id == Project.id)
+            order = (func.coalesce(likes.c["count"], 0).desc(), Project.id.desc())
+        elif sort == "name":
+            order = (Project.name.asc(), Project.id.asc())
+        elif sort == "updated":
+            order = (Project.updated_at.desc(), Project.id.desc())
+        elif sort == "relevance":
+            rank = case((Project.name == term, 0), (Project.name.like(term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%", escape="\\"), 1), (Project.name.like(like_pattern(term), escape="\\"), 2), else_=3)
+            order = (rank, Project.id.desc())
+        else:
+            order = (Project.published_at.desc(), Project.id.desc())
+        items = db.scalars(eager_projects(query).order_by(*order).limit(size).offset((page - 1) * size)).all()
+        ids = [item.id for item in items]
+        like_counts = likes_map(db, ids)
+        return render_page(request, db, "project_list.html", {"projects": items, "project_technologies": technology_map(db, ids), "like_counts": like_counts, "categories": db.scalars(select(Category).where(Category.active.is_(True)).order_by(Category.sort_order, Category.id)).all(), "technologies": db.scalars(select(Technology).where(Technology.active.is_(True)).order_by(Technology.sort_order, Technology.id)).all(), "selected_technologies": technology_slugs, "statuses": sorted(STATUSES), "page": page, "page_size": size, "total": count, "heading": heading, "sort": sort, "term": term, "page_title": heading or CATALOG[locale_for(request, settings, current_user(request, db, settings)[0])]["project_directory"]})
 
     @router.get("/developers")
     def developers(request: Request):
         with factory() as db:
             query = select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", User.status == "active")
-            name = request.query_params.get("q", "").strip()[:100]
-            technology = request.query_params.get("technology", "")
-            if name:
-                query = query.join(UserProfile, UserProfile.user_id == User.id).where(or_(User.username.like(f"%{name}%"), UserProfile.display_name.like(f"%{name}%")))
-            if technology:
-                query = query.join(DeveloperTechnology, DeveloperTechnology.user_id == DeveloperProfile.user_id).join(Technology, Technology.id == DeveloperTechnology.technology_id).where(Technology.slug == technology)
+            name = search_term(request)
+            technologies = [value for value in request.query_params.getlist("technology") if value]
+            if len(technologies) > 50 or any(len(value) > 100 for value in technologies):
+                raise HTTPException(422, "invalid_input")
+            query = query.join(UserProfile, UserProfile.user_id == User.id)
+            query = developer_search(query, name)
+            if technologies:
+                query = query.where(select(DeveloperTechnology.user_id).join(Technology).where(DeveloperTechnology.user_id == DeveloperProfile.user_id, Technology.slug.in_(technologies)).exists())
             total = db.scalar(select(func.count()).select_from(query.with_only_columns(DeveloperProfile.user_id).order_by().subquery())) or 0
-            page = page_number(request)
-            profiles = db.scalars(query.options(selectinload(DeveloperProfile.user).selectinload(User.profile), selectinload(DeveloperProfile.avatar_media)).order_by(DeveloperProfile.updated_at.desc(), DeveloperProfile.user_id.desc()).limit(settings.directory_page_size).offset((page - 1) * settings.directory_page_size)).all()
+            page, size = page_values(request)
+            sort = request.query_params.get("sort", "newest")
+            if sort not in {"relevance", "newest", "updated", "followed", "name"} or (sort == "relevance" and not name):
+                sort = "newest"
+            if sort == "followed":
+                follows = follower_counts()
+                query = query.outerjoin(follows, follows.c.user_id == DeveloperProfile.user_id)
+                order = (func.coalesce(follows.c["count"], 0).desc(), DeveloperProfile.user_id.desc())
+            elif sort == "name":
+                order = (UserProfile.display_name.asc(), DeveloperProfile.user_id.asc())
+            elif sort == "updated":
+                order = (DeveloperProfile.updated_at.desc(), DeveloperProfile.user_id.desc())
+            elif sort == "relevance":
+                prefix = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+                rank = case((User.username == name, 0), (UserProfile.display_name == name, 0), (User.username.like(prefix, escape="\\"), 1), (UserProfile.display_name.like(prefix, escape="\\"), 1), (User.username.like(like_pattern(name), escape="\\"), 2), (UserProfile.display_name.like(like_pattern(name), escape="\\"), 2), else_=3)
+                order = (rank, DeveloperProfile.user_id.desc())
+            else:
+                order = (DeveloperProfile.created_at.desc(), DeveloperProfile.user_id.desc())
+            profiles = db.scalars(query.options(selectinload(DeveloperProfile.user).selectinload(User.profile), selectinload(DeveloperProfile.avatar_media)).order_by(*order).limit(size).offset((page - 1) * size)).all()
             ids = [profile.user_id for profile in profiles]
             counts = dict(db.execute(select(Project.owner_id, func.count(Project.id)).where(Project.owner_id.in_(ids), Project.visibility == "public").group_by(Project.owner_id)).all()) if ids else {}
             tech_map = {user_id: [] for user_id in ids}
             if ids:
-                for user_id, tech in db.execute(select(DeveloperTechnology.user_id, Technology).join(Technology).where(DeveloperTechnology.user_id.in_(ids)).order_by(Technology.name)).all():
+                for user_id, tech in db.execute(select(DeveloperTechnology.user_id, Technology).join(Technology).where(DeveloperTechnology.user_id.in_(ids)).order_by(Technology.sort_order, Technology.id)).all():
                     tech_map[user_id].append(tech)
-            return render_page(request, db, "developer_list.html", {"profiles": profiles, "counts": counts, "developer_technologies": tech_map, "technologies": db.scalars(select(Technology).where(Technology.active.is_(True)).order_by(Technology.name)).all(), "page": page, "total": total, "page_title": CATALOG[locale_for(request, settings, current_user(request, db, settings)[0])]["developer_directory"]})
+            follow_counts = dict(db.execute(select(DeveloperFollow.following_id, func.count(DeveloperFollow.id)).join(User, User.id == DeveloperFollow.follower_id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(DeveloperFollow.following_id.in_(ids), User.status == "active", DeveloperProfile.visibility == "public").group_by(DeveloperFollow.following_id)).all()) if ids else {}
+            return render_page(request, db, "developer_list.html", {"profiles": profiles, "counts": counts, "follow_counts": follow_counts, "developer_technologies": tech_map, "technologies": db.scalars(select(Technology).where(Technology.active.is_(True)).order_by(Technology.sort_order, Technology.id)).all(), "selected_technologies": technologies, "sort": sort, "term": name, "page": page, "page_size": size, "total": total, "page_title": CATALOG[locale_for(request, settings, current_user(request, db, settings)[0])]["developer_directory"]})
 
     @router.get("/developers/{username}")
     def developer_detail(request: Request, username: str):
@@ -162,11 +219,16 @@ def setup(templates, settings, factory):
                 raise HTTPException(404, "not_found")
             projects = project_query().where(Project.owner_id == profile.user_id, Project.visibility == "public")
             count = db.scalar(select(func.count(Project.id)).where(Project.owner_id == profile.user_id, Project.visibility == "public")) or 0
-            page = page_number(request)
-            items = db.scalars(projects.order_by(Project.published_at.desc(), Project.id.desc()).limit(settings.directory_page_size).offset((page - 1) * settings.directory_page_size)).all()
+            page, size = page_values(request)
+            items = db.scalars(projects.order_by(Project.published_at.desc(), Project.id.desc()).limit(size).offset((page - 1) * size)).all()
             links = [link for link in db.scalars(select(DeveloperLink).where(DeveloperLink.user_id == profile.user_id).order_by(DeveloperLink.sort_order, DeveloperLink.id)).all() if safe_url(link.url)]
             techs = db.scalars(select(Technology).join(DeveloperTechnology).where(DeveloperTechnology.user_id == profile.user_id).order_by(Technology.name)).all()
-            return render_page(request, db, "developer_detail.html", {"developer": profile, "links": links, "public_website": safe_url(profile.user.profile.website_url), "developer_techs": techs, "projects": items, "project_technologies": technology_map(db, [item.id for item in items]), "page": page, "total": count, "page_title": profile.user.profile.display_name, "meta_description": profile.headline, "og_image_url": settings.base_url.rstrip("/") + f"/media/{profile.avatar_media_id}" if profile.avatar_media_id else None})
+            viewer, _ = current_user(request, db, settings)
+            public_follower = select(User.id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(User.status == "active", DeveloperProfile.visibility == "public")
+            followers = db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.following_id == profile.user_id, DeveloperFollow.follower_id.in_(public_follower))) or 0
+            following = db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.follower_id == profile.user_id, DeveloperFollow.following_id.in_(public_follower))) or 0
+            is_following = bool(viewer and db.scalar(select(DeveloperFollow.id).where(DeveloperFollow.follower_id == viewer.id, DeveloperFollow.following_id == profile.user_id)))
+            return render_page(request, db, "developer_detail.html", {"developer": profile, "links": links, "public_website": safe_url(profile.user.profile.website_url), "developer_techs": techs, "projects": items, "project_technologies": technology_map(db, [item.id for item in items]), "like_counts": likes_map(db, [item.id for item in items]), "followers": followers, "following": following, "is_following": is_following, "page": page, "page_size": size, "total": count, "page_title": profile.user.profile.display_name, "meta_description": profile.headline, "og_image_url": settings.base_url.rstrip("/") + f"/media/{profile.avatar_media_id}" if profile.avatar_media_id else None})
 
     @router.get("/projects")
     def projects(request: Request):
@@ -182,7 +244,11 @@ def setup(templates, settings, factory):
             images = db.scalars(select(ProjectImage).options(selectinload(ProjectImage.media)).where(ProjectImage.project_id == project.id).order_by(ProjectImage.sort_order, ProjectImage.id)).all()
             techs = db.scalars(select(Technology).join(ProjectTechnology).where(ProjectTechnology.project_id == project.id).order_by(Technology.name)).all()
             owner_profile_public = db.scalar(select(DeveloperProfile.visibility).where(DeveloperProfile.user_id == project.owner_id)) == "public"
-            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
+            viewer, _ = current_user(request, db, settings)
+            likes = db.scalar(select(func.count(ProjectLike.id)).join(User, User.id == ProjectLike.user_id).where(ProjectLike.project_id == project.id, User.status == "active")) or 0
+            liked = bool(viewer and db.scalar(select(ProjectLike.id).where(ProjectLike.user_id == viewer.id, ProjectLike.project_id == project.id)))
+            bookmarked = bool(viewer and db.scalar(select(ProjectBookmark.id).where(ProjectBookmark.user_id == viewer.id, ProjectBookmark.project_id == project.id)))
+            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "likes": likes, "liked": liked, "bookmarked": bookmarked, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
 
     @router.get("/categories/{slug}")
     def category_detail(request: Request, slug: str):
@@ -390,6 +456,10 @@ def setup(templates, settings, factory):
                 user = require_member(request, db, settings)
                 project = owned_project(db, project_id, user.id)
                 values, ids = project_values(db, form, project)
+                old_ids = set(db.scalars(select(ProjectTechnology.technology_id).where(ProjectTechnology.project_id == project.id)).all())
+                changed = any(getattr(project, key) != value for key, value in values.items()) or old_ids != set(ids)
+                if not changed:
+                    return
                 for key, value in values.items():
                     setattr(project, key, value)
                 project.updated_at = utcnow()
@@ -397,6 +467,8 @@ def setup(templates, settings, factory):
                 for technology_id in ids:
                     db.add(ProjectTechnology(project_id=project.id, technology_id=technology_id))
                 db.add(AuditLog(actor_id=user.id, action="project.updated", target_type="project", target_id=project.id))
+                if project.visibility == "public":
+                    record_activity(db, user.id, project.id, "project.updated")
         try:
             await run_in_threadpool(save)
         except (HTTPException, IntegrityError) as exc:
@@ -419,11 +491,16 @@ def setup(templates, settings, factory):
             with factory.begin() as db:
                 user = require_member(request, db, settings)
                 project = owned_project(db, project_id, user.id)
+                if project.visibility == visibility:
+                    return
+                was_private = project.visibility == "private"
                 project.visibility = visibility
                 if visibility == "public" and project.published_at is None:
                     project.published_at = utcnow()
                 project.updated_at = utcnow()
                 db.add(AuditLog(actor_id=user.id, action="project.visibility.updated", target_type="project", target_id=project.id))
+                if was_private and visibility == "public":
+                    record_activity(db, user.id, project.id, "project.published")
         await run_in_threadpool(save)
         return RedirectResponse(f"/dashboard/projects/{project_id}?notice=visibility_changed", 303)
 
@@ -446,6 +523,9 @@ def setup(templates, settings, factory):
                     media_ids.append(project.cover_media_id)
                 db.execute(delete(ProjectImage).where(ProjectImage.project_id == project.id))
                 db.execute(delete(ProjectTechnology).where(ProjectTechnology.project_id == project.id))
+                db.execute(delete(ProjectLike).where(ProjectLike.project_id == project.id))
+                db.execute(delete(ProjectBookmark).where(ProjectBookmark.project_id == project.id))
+                db.execute(delete(SocialActivity).where(SocialActivity.project_id == project.id))
                 db.delete(project)
                 for media_id in media_ids:
                     retire_media(db, db.get(MediaAsset, media_id))
@@ -515,6 +595,8 @@ def setup(templates, settings, factory):
                     db.add(ProjectImage(project_id=project.id, media_id=asset.id, alt_text=alt_text, sort_order=order + 1))
                 retire_media(db, replaced)
                 db.add(AuditLog(actor_id=user.id, action=f"media.{kind}.uploaded", target_type="media_asset", target_id=asset.id))
+                if project and project.visibility == "public":
+                    record_activity(db, user.id, project.id, "project.updated")
         except Exception:
             if key:
                 try:
@@ -577,6 +659,8 @@ def setup(templates, settings, factory):
                     media_id = image.media_id
                     db.delete(image)
                 project.updated_at = utcnow()
+                if project.visibility == "public":
+                    record_activity(db, user.id, project.id, "project.updated")
             retire_media(db, db.get(MediaAsset, media_id))
             db.add(AuditLog(actor_id=user.id, action=f"media.{kind}.removed", target_type="media_asset", target_id=media_id))
         clean_retired_media(factory, settings, media_id)
@@ -628,13 +712,18 @@ def setup(templates, settings, factory):
                 index = next((position for position, item in enumerate(images) if item.id == image_id), None)
                 if index is None:
                     raise HTTPException(404, "not_found")
-                images[index].alt_text = alt_text
                 neighbor = index - 1 if direction == "up" else index + 1
-                if direction != "keep" and 0 <= neighbor < len(images):
+                moved = direction != "keep" and 0 <= neighbor < len(images)
+                if images[index].alt_text == alt_text and not moved:
+                    return
+                images[index].alt_text = alt_text
+                if moved:
                     images[index], images[neighbor] = images[neighbor], images[index]
                     for order, item in enumerate(images):
                         item.sort_order = order
                 project.updated_at = utcnow()
+                if project.visibility == "public":
+                    record_activity(db, user.id, project.id, "project.updated")
         await run_in_threadpool(save)
         return RedirectResponse(f"/dashboard/projects/{project_id}/images", 303)
 

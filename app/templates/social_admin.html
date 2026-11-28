@@ -1,0 +1,19 @@
+{% extends 'admin_layout.html' %}
+{% from 'project_cards.html' import pagination with context %}
+{% from 'components.html' import icon, utc_time with context %}
+{% block admin_content %}
+<header class="page-header"><h1>{{ words.social }}</h1></header>
+<div class="stat-grid social-stat-grid">
+  {% for key, label, symbol in [('follows', words.social_follows, 'user-check'), ('likes', words.social_likes, 'heart'), ('bookmarks', words.bookmarks, 'bookmark'), ('activities', words.social_activities, 'activity')] %}
+  <div class="card stat-card"><span class="stat-card-heading">{{ icon(symbol) }}{{ label }}</span><strong>{{ counts[key] }}</strong></div>
+  {% endfor %}
+</div>
+<nav class="tab-nav social-tabs" aria-label="{{ words.social }}">
+  {% for value, label in [('activities', words.social_activities), ('follows', words.social_follows), ('likes', words.social_likes)] %}<a href="/admin/social?section={{ value }}"{% if section == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+<form class="filter-form card social-admin-filter" method="get" action="/admin/social"><input type="hidden" name="section" value="{{ section }}"><label class="search-field">{{ words.search }}<input name="q" value="{{ term }}" maxlength="100"></label><div class="filter-actions"><button class="button button-primary">{{ words.search }}</button><a class="button button-secondary" href="/admin/social?section={{ section }}">{{ words.clear_filters }}</a></div></form>
+<div class="card table-wrap social-admin-table{% if not items %} social-admin-table-empty{% endif %}"><table class="admin-table"><thead><tr><th scope="col">{{ words.social_record_id }}</th>{% if section == 'activities' %}<th scope="col">{{ words.social_event }}</th><th scope="col">{{ words.social_actor_id }}</th><th scope="col">{{ words.social_project_id }}</th>{% elif section == 'follows' %}<th scope="col">{{ words.social_follower_id }}</th><th scope="col">{{ words.social_following_id }}</th>{% else %}<th scope="col">{{ words.social_user_id }}</th><th scope="col">{{ words.social_project_id }}</th>{% endif %}<th scope="col">{{ words.social_recorded_at }}</th>{% if admin_permissions.get('social.manage') and section != 'activities' %}<th scope="col">{{ words.social_remove }}</th>{% endif %}</tr></thead><tbody>
+{% for item in items %}<tr><td>{{ item.id }}</td>{% if section == 'activities' %}<td>{{ words.get('activity_' ~ item.event_type.replace('.', '_')) }}</td><td>{{ item.actor_id }}</td><td>{{ item.project_id }}</td>{% elif section == 'follows' %}<td>{{ item.follower_id }}</td><td>{{ item.following_id }}</td>{% else %}<td>{{ item.user_id }}</td><td>{{ item.project_id }}</td>{% endif %}<td>{{ utc_time(item.created_at) }}</td>{% if admin_permissions.get('social.manage') and section != 'activities' %}<td><form method="post" action="/admin/social/{{ section }}/{{ item.id }}/remove"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>{{ words.social_confirm }}<input name="confirm" required pattern="remove"></label><button class="button button-danger">{{ words.social_remove }}</button></form></td>{% endif %}</tr>{% else %}<tr><td class="empty-state" colspan="{{ 5 if section == 'activities' else 5 if admin_permissions.get('social.manage') else 4 }}">{{ words.no_social_items }}</td></tr>{% endfor %}
+</tbody></table></div>
+{{ pagination(page, total) }}
+{% endblock %}

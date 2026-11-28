@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
@@ -216,3 +216,41 @@ class ProjectImage(Base):
     alt_text: Mapped[str] = mapped_column(String(200), default="")
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
     media: Mapped[MediaAsset] = relationship()
+
+class DeveloperFollow(Base):
+    __tablename__ = "developer_follows"
+    __table_args__ = (
+        UniqueConstraint("follower_id", "following_id", name="uq_developer_follows_pair"),
+        CheckConstraint("follower_id <> following_id", name="ck_developer_follows_not_self"),
+        Index("ix_developer_follows_following", "following_id", "created_at"),
+        Index("ix_developer_follows_follower", "follower_id", "created_at"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    follower_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    following_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class ProjectLike(Base):
+    __tablename__ = "project_likes"
+    __table_args__ = (UniqueConstraint("user_id", "project_id", name="uq_project_likes_pair"), Index("ix_project_likes_project", "project_id"), Index("ix_project_likes_user", "user_id", "created_at"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class ProjectBookmark(Base):
+    __tablename__ = "project_bookmarks"
+    __table_args__ = (UniqueConstraint("user_id", "project_id", name="uq_project_bookmarks_pair"), Index("ix_project_bookmarks_project", "project_id"), Index("ix_project_bookmarks_user", "user_id", "created_at"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class SocialActivity(Base):
+    __tablename__ = "social_activities"
+    __table_args__ = (Index("ix_social_activities_actor_created", "actor_id", "created_at", "id"), Index("ix_social_activities_project_created", "project_id", "created_at"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    event_type: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

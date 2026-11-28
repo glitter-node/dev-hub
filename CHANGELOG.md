@@ -1,6 +1,23 @@
 # Changelog
 
-## [0.2.0] - Unreleased
+## [0.3.0] - Discovery & Social
+
+### Added
+
+- Public discovery search and expanded project and developer filters, sorting and pagination.
+- Developer follows, project likes and private bookmarks with personal lists and a public activity feed.
+- Social relationship administration, dedicated permissions and revision `0006_discovery_social`.
+- Home discovery sections and a shared back-to-top control.
+
+### Changed
+
+- Public project and developer pages show social counts and relationship controls.
+- Project publication and meaningful public edits record activity in the same transaction.
+- Expanded localization and responsive discovery, dashboard and administration layouts.
+
+The next planned milestone is v0.4.0 Release Management.
+
+## [0.2.0]
 
 ### Added
 
@@ -18,7 +35,7 @@
 
 - Stabilized authenticated user profile loading across login, shared rendering and administrator views to prevent detached ORM relationship access after session boundaries.
 
-## [0.1.0] - Unreleased
+## [0.1.0]
 
 ### Added
 

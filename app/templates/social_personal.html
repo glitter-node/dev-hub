@@ -1,0 +1,8 @@
+{% extends 'layout.html' %}
+{% from 'project_cards.html' import card, pagination with context %}
+{% from 'components.html' import empty_state, utc_time with context %}
+{% block content %}
+<header class="page-header"><h1>{{ words.activity_feed if section == 'feed' else words.following if section == 'following' else words.followers if section == 'followers' else words.liked_projects if section == 'likes' else words.bookmarks }}</h1>{% include 'dashboard_nav.html' %}</header>
+{% if activities %}<div class="directory-grid">{% for activity, project, actor in activities %}<article class="card"><a href="/developers/{{ actor.username }}">@{{ actor.username }}</a> {{ words.get('activity_' ~ activity.event_type.replace('.', '_')) }} <a href="/projects/{{ actor.username }}/{{ project.slug }}">{{ project.name }}</a><p class="card-meta">{{ utc_time(activity.created_at) }}</p></article>{% endfor %}</div>{% elif profiles %}<div class="directory-grid">{% for profile in profiles %}<article class="card"><h2><a href="/developers/{{ profile.user.username }}">{{ profile.user.profile.display_name }}</a></h2><p>@{{ profile.user.username }}</p></article>{% endfor %}</div>{% elif projects %}<div class="directory-grid">{% for project in projects %}{{ card(project, project_technologies[project.id], like_counts.get(project.id, 0)) }}{% endfor %}</div>{% else %}<div class="empty-state social-empty"><p>{{ empty_message }}</p>{% if empty_link %}<a class="button button-secondary" href="{{ empty_link }}">{{ empty_link_label }}</a>{% endif %}</div>{% endif %}
+{{ pagination(page, total) }}
+{% endblock %}
