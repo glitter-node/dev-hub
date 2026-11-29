@@ -82,5 +82,6 @@ def limit_request(db, key: str, maximum: int, seconds: int):
         row.window_start, row.count = now, 1
     else:
         if row.count >= maximum:
-            raise HTTPException(429, "rate_limited")
+            retry = max(1, seconds - int((now - row.window_start).total_seconds()))
+            raise HTTPException(429, "rate_limited", headers={"Retry-After": str(retry)})
         row.count += 1

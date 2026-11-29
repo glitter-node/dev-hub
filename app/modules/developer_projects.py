@@ -14,7 +14,8 @@ from app.core.media import clean_retired_media, encode_image, media_path, open_m
 from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperLink, DeveloperProfile, DeveloperTechnology, MediaAsset, Project, ProjectBookmark, ProjectImage, ProjectLike, ProjectTechnology, SocialActivity, Technology, User, UserProfile, utcnow
 from app.modules.discovery_social import developer_search, follower_counts, like_pattern, page_values, project_like_counts, project_search, record_activity, search_term
 from app.core.security import require_csrf
-from app.core.models import Release
+from app.core.models import ProjectComment, Release
+from app.core.communication import message_allowed
 from app.core.releases import latest_releases, public_release_query
 from app.modules.release_management import cleanup_keys, remove_project_releases
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
@@ -231,7 +232,8 @@ def setup(templates, settings, factory):
             followers = db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.following_id == profile.user_id, DeveloperFollow.follower_id.in_(public_follower))) or 0
             following = db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.follower_id == profile.user_id, DeveloperFollow.following_id.in_(public_follower))) or 0
             is_following = bool(viewer and db.scalar(select(DeveloperFollow.id).where(DeveloperFollow.follower_id == viewer.id, DeveloperFollow.following_id == profile.user_id)))
-            return render_page(request, db, "developer_detail.html", {"developer": profile, "links": links, "public_website": safe_url(profile.user.profile.website_url), "developer_techs": techs, "projects": items, "project_technologies": technology_map(db, [item.id for item in items]), "like_counts": likes_map(db, [item.id for item in items]), "followers": followers, "following": following, "is_following": is_following, "page": page, "page_size": size, "total": count, "page_title": profile.user.profile.display_name, "meta_description": profile.headline, "og_image_url": settings.base_url.rstrip("/") + f"/media/{profile.avatar_media_id}" if profile.avatar_media_id else None})
+            can_message = bool(viewer and settings.communication_enabled and settings.direct_messages_enabled and message_allowed(db, viewer.id, profile.user_id))
+            return render_page(request, db, "developer_detail.html", {"developer": profile, "links": links, "public_website": safe_url(profile.user.profile.website_url), "developer_techs": techs, "projects": items, "project_technologies": technology_map(db, [item.id for item in items]), "like_counts": likes_map(db, [item.id for item in items]), "followers": followers, "following": following, "is_following": is_following, "can_message": can_message, "page": page, "page_size": size, "total": count, "page_title": profile.user.profile.display_name, "meta_description": profile.headline, "og_image_url": settings.base_url.rstrip("/") + f"/media/{profile.avatar_media_id}" if profile.avatar_media_id else None})
 
     @router.get("/projects")
     def projects(request: Request):
@@ -252,7 +254,8 @@ def setup(templates, settings, factory):
             liked = bool(viewer and db.scalar(select(ProjectLike.id).where(ProjectLike.user_id == viewer.id, ProjectLike.project_id == project.id)))
             bookmarked = bool(viewer and db.scalar(select(ProjectBookmark.id).where(ProjectBookmark.user_id == viewer.id, ProjectBookmark.project_id == project.id)))
             stable, prerelease = latest_releases(db.scalars(public_release_query().where(Release.project_id == project.id, Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
-            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "likes": likes, "liked": liked, "bookmarked": bookmarked, "latest_stable": stable, "latest_prerelease": prerelease, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
+            recent_comments = db.scalars(select(ProjectComment).where(ProjectComment.project_id == project.id, ProjectComment.root_id.is_(None)).order_by(ProjectComment.id.desc()).limit(3)).all() if settings.communication_enabled and settings.project_comments_enabled else []
+            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "likes": likes, "liked": liked, "bookmarked": bookmarked, "latest_stable": stable, "latest_prerelease": prerelease, "recent_comments": recent_comments, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
 
     @router.get("/categories/{slug}")
     def category_detail(request: Request, slug: str):

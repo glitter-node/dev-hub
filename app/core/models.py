@@ -196,6 +196,9 @@ class Project(Base):
     license_name: Mapped[str] = mapped_column(String(100), default="")
     development_status: Mapped[str] = mapped_column(String(20), default="development")
     visibility: Mapped[str] = mapped_column(String(10), default="private")
+    discussions_enabled: Mapped[bool] = mapped_column(Boolean, default=True, deferred=True)
+    project_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, deferred=True)
+    release_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, deferred=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
@@ -321,4 +324,136 @@ class ReleaseFileCleanup(Base):
     __tablename__ = "release_file_cleanup"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     storage_key: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class ProjectDiscussion(Base):
+    __tablename__ = "project_discussions"
+    __table_args__ = (Index("ix_discussions_project_activity", "project_id", "last_activity_at", "id"), Index("ix_discussions_project_category_activity", "project_id", "category", "last_activity_at", "id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    category: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(150))
+    body: Mapped[str] = mapped_column(Text)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    locked: Mapped[bool] = mapped_column(Boolean, default=False)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class DiscussionReply(Base):
+    __tablename__ = "discussion_replies"
+    __table_args__ = (Index("ix_discussion_replies_thread", "discussion_id", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    discussion_id: Mapped[int] = mapped_column(ForeignKey("project_discussions.id", ondelete="CASCADE"))
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("discussion_replies.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+class ProjectComment(Base):
+    __tablename__ = "project_comments"
+    __table_args__ = (Index("ix_project_comments_thread", "project_id", "root_id", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    root_id: Mapped[int | None] = mapped_column(ForeignKey("project_comments.id", ondelete="SET NULL"))
+    reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("project_comments.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+class ReleaseComment(Base):
+    __tablename__ = "release_comments"
+    __table_args__ = (Index("ix_release_comments_thread", "release_id", "root_id", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    release_id: Mapped[int] = mapped_column(ForeignKey("releases.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    root_id: Mapped[int | None] = mapped_column(ForeignKey("release_comments.id", ondelete="SET NULL"))
+    reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("release_comments.id", ondelete="SET NULL"))
+    body: Mapped[str] = mapped_column(Text)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+class DirectConversation(Base):
+    __tablename__ = "direct_conversations"
+    __table_args__ = (UniqueConstraint("lower_user_id", "higher_user_id", name="uq_direct_conversations_pair"), CheckConstraint("lower_user_id < higher_user_id", name="ck_direct_conversations_order"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    lower_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    higher_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+class DirectConversationParticipant(Base):
+    __tablename__ = "direct_conversation_participants"
+    __table_args__ = (Index("ix_direct_participants_user", "user_id", "archived", "conversation_id"),)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("direct_conversations.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    last_read_message_id: Mapped[int | None] = mapped_column(BigInteger)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+class DirectMessage(Base):
+    __tablename__ = "direct_messages"
+    __table_args__ = (Index("ix_direct_messages_conversation", "conversation_id", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("direct_conversations.id", ondelete="CASCADE"))
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("recipient_id", "event_key", name="uq_notifications_event"), Index("ix_notifications_recipient_read", "recipient_id", "read_at", "id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    event_key: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(40))
+    target_id: Mapped[int] = mapped_column(BigInteger)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class ReleaseNotificationJob(Base):
+    __tablename__ = "release_notification_jobs"
+    __table_args__ = (Index("ix_release_notification_jobs_pending", "completed", "release_id"),)
+    release_id: Mapped[int] = mapped_column(ForeignKey("releases.id", ondelete="CASCADE"), primary_key=True)
+    last_follow_id: Mapped[int] = mapped_column(BigInteger, default=0)
+    max_follow_id: Mapped[int] = mapped_column(BigInteger, default=0)
+    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+class CommunicationPreference(Base):
+    __tablename__ = "communication_preferences"
+    __table_args__ = (CheckConstraint("message_policy IN ('following', 'everyone', 'nobody')", name="ck_communication_message_policy"),)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    message_policy: Mapped[str] = mapped_column(String(20), default="following")
+    notification_flags: Mapped[int] = mapped_column(Integer, default=255)
+
+class UserBlock(Base):
+    __tablename__ = "user_blocks"
+    __table_args__ = (CheckConstraint("blocker_id <> blocked_id", name="ck_user_blocks_not_self"), Index("ix_user_blocks_blocked", "blocked_id", "blocker_id"))
+    blocker_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    blocked_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class ContentReport(Base):
+    __tablename__ = "content_reports"
+    __table_args__ = (UniqueConstraint("reporter_id", "target_type", "target_id", name="uq_content_reports_once"), Index("ix_content_reports_status", "status", "created_at", "id"), CheckConstraint("target_type IN ('discussion', 'discussion_reply', 'project_comment', 'release_comment', 'message')", name="ck_content_reports_target"), CheckConstraint("reason IN ('spam', 'harassment', 'abuse', 'inappropriate', 'privacy', 'other')", name="ck_content_reports_reason"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    target_type: Mapped[str] = mapped_column(String(30))
+    target_id: Mapped[int] = mapped_column(BigInteger)
+    reason: Mapped[str] = mapped_column(String(30))
+    description: Mapped[str] = mapped_column(String(2000), default="")
+    message_evidence: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="received")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

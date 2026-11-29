@@ -7,6 +7,9 @@
     <a href="/settings/profile"{% if request.url.path.startswith('/settings') %} aria-current="page"{% endif %}>{{ icon('settings') }}{{ words.account_settings }}</a>
   </div></div>
   <div class="dashboard-nav-group"><h2>{{ words.social }}</h2><div class="dashboard-nav-links">
+    {% if settings.communication_enabled and settings.direct_messages_enabled %}<a href="/messages"{% if request.url.path.startswith('/messages') %} aria-current="page"{% endif %}>{{ icon('mail') }}{{ words.communication_messages }}</a>{% endif %}
+    {% if settings.communication_enabled and settings.notifications_enabled %}<a href="/notifications"{% if request.url.path.startswith('/notifications') %} aria-current="page"{% endif %}>{{ icon('bell') }}{{ words.communication_notifications }}</a>{% endif %}
+    {% if settings.communication_enabled %}<a href="/communication/settings"{% if request.url.path.startswith('/communication/settings') %} aria-current="page"{% endif %}>{{ icon('settings') }}{{ words.communication_settings }}</a>{% endif %}
     <a href="/dashboard/social/feed"{% if request.url.path == '/dashboard/social/feed' %} aria-current="page"{% endif %}>{{ icon('activity') }}{{ words.activity_feed }}</a>
     <a href="/dashboard/social/following"{% if request.url.path == '/dashboard/social/following' %} aria-current="page"{% endif %}>{{ icon('user-check') }}{{ words.following }}</a>
     <a href="/dashboard/social/followers"{% if request.url.path == '/dashboard/social/followers' %} aria-current="page"{% endif %}>{{ icon('users') }}{{ words.followers }}</a>

@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from starlette.datastructures import UploadFile
 
-from app.core.models import AuditLog, Project, Release, ReleaseAsset, ReleaseChangelog, ReleaseFileCleanup, SocialActivity, User, utcnow
+from app.core.models import AuditLog, DeveloperFollow, Project, Release, ReleaseAsset, ReleaseChangelog, ReleaseComment, ReleaseFileCleanup, ReleaseNotificationJob, SocialActivity, User, utcnow
+from app.core.communication_notifications import process_release_job
 from app.core.release_storage import delete_file, open_file, store_upload
 from app.core.releases import CATEGORIES, external_url, latest_releases, may_view, normalize_version, public_release_query, render_notes, validate_type, version_key
 from app.core.security import limit_request, require_csrf
@@ -102,8 +103,9 @@ def setup(templates, settings, factory):
         changes = db.scalars(select(ReleaseChangelog).where(ReleaseChangelog.release_id == release.id).order_by(ReleaseChangelog.sort_order, ReleaseChangelog.id).limit(100)).all()
         siblings = heapq.nlargest(5, db.scalars(select(Release).where(Release.project_id == project.id, Release.id != release.id, Release.status.in_(("published", "archived")), Release.visibility == "public", Release.restricted.is_(False)).execution_options(yield_per=200)), key=lambda item: (version_key(item.version), item.published_at or datetime.min, item.id))
         viewer, _ = current_user(request, db, settings)
+        recent_comments = db.scalars(select(ReleaseComment).where(ReleaseComment.release_id == release.id, ReleaseComment.root_id.is_(None)).order_by(ReleaseComment.id.desc()).limit(3)).all() if settings.communication_enabled and settings.release_comments_enabled and release.status in {"published", "archived"} and release.visibility == "public" and project.visibility == "public" and not release.restricted else []
         permissions = {key: bool(viewer and has_permission(db, viewer.id, key)) for key in ("users.read", "roles.read", "audit.read", "content.read", "catalog.read", "social.read", "release.manage")}
-        return render(templates, request, settings, db, "release_detail.html", {"project": project, "release": release, "assets": assets, "changes": changes, "previous": siblings, "rendered_notes": render_notes(release.notes), "owner_view": owner, "admin_view": admin_view, "admin_section": "releases", "admin_permissions": permissions, "page_title": release.title})
+        return render(templates, request, settings, db, "release_detail.html", {"project": project, "release": release, "assets": assets, "changes": changes, "previous": siblings, "recent_comments": recent_comments, "rendered_notes": render_notes(release.notes), "owner_view": owner, "admin_view": admin_view, "admin_section": "releases", "admin_permissions": permissions, "page_title": release.title})
 
     @router.get("/projects/{username}/{slug}/releases")
     def public_list(request: Request, username: str, slug: str):
@@ -252,6 +254,11 @@ def setup(templates, settings, factory):
                 release.published_at = utcnow()
                 if project.visibility == "public" and release.visibility == "public" and not release.restricted:
                     db.add(SocialActivity(actor_id=user.id, project_id=project.id, release_id=release.id, event_type="release.published"))
+                    if settings.communication_enabled and settings.notifications_enabled:
+                        last_follower = db.scalar(select(func.max(DeveloperFollow.id)).where(DeveloperFollow.following_id == project.owner_id)) or 0
+                        db.add(ReleaseNotificationJob(release_id=release.id, last_follow_id=0, max_follow_id=last_follower, completed=False))
+                        db.flush()
+                        process_release_job(db, settings, release.id)
             elif action == "archive" and release.status == "published":
                 release.status = "archived"
             elif action == "delete" and release.status == "draft":

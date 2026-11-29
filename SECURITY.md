@@ -1,5 +1,7 @@
 # Security
 
+The v0.5.0 Communication gate defaults to disabled. Models, revisions 0008 and 0009, routes, templates and shared policies exist in source. The administrator reports 0009 applied, but this source task did not inspect the live schema. Communication routes check the gate before accessing new tables; state-changing forms use signed CSRF. Direct messages are ordinary database text, not end-to-end encrypted. Message report evidence is restricted to one reported message and is absent from the administrator receipt list; an `admin.access`-protected report detail shows only that report's evidence, without full conversation access. Report status changes and advanced moderation remain deferred to v0.7.0. The [architecture](docs/communication.md) records boundaries and limitations. No runtime or browser security validation has been performed for these changes. The v0.4.0 security policy remains in force.
+
 Production requires an HTTPS base URL, a strong secret key and a MariaDB URL. Keep credentials in the external environment file. Publish actual terms and privacy policy before enabling registration. Apply migrations only after reviewing the database and taking a backup.
 
 Account, session, CSRF and MariaDB-backed rate-limit routes are mounted by `app.main:app`. Their operation requires the foundation migration and manual verification before public launch. Registration stays closed until published policies and the required settings are provided. The active HTTP middleware enforces a CSP without inline scripts or styles.

@@ -32,6 +32,11 @@ import _conf_ as const
 
 from app.core.config import get_settings
 from app.modules.release_management import setup as release_management_router
+from app.modules.communication_discussions import setup as communication_discussions_router
+from app.modules.communication_comments import setup as communication_comments_router
+from app.modules.communication_messages import setup as communication_messages_router
+from app.modules.communication_notifications import setup as communication_notifications_router
+from app.modules.communication_controls import setup as communication_controls_router
 from app.core.request_guard import (
     _refresh_blocks,
     _watch_blocks,
@@ -203,6 +208,11 @@ def create_app(settings=None):
     app.include_router(developer_projects_router(templates, settings, factory))
     app.include_router(discovery_social_router(templates, settings, factory))
     app.include_router(release_management_router(templates, settings, factory))
+    app.include_router(communication_discussions_router(templates, settings, factory))
+    app.include_router(communication_comments_router(templates, settings, factory))
+    app.include_router(communication_messages_router(templates, settings, factory))
+    app.include_router(communication_notifications_router(templates, settings, factory))
+    app.include_router(communication_controls_router(templates, settings, factory))
 
     @app.get("/about", include_in_schema=False)
     def about(request: Request):
@@ -640,7 +650,7 @@ def create_app(settings=None):
             return JSONResponse(
                 {"detail": exc.detail},
                 status_code=exc.status_code,
-                headers={"Cache-Control": "no-store"},
+                headers={"Cache-Control": "no-store", **(exc.headers or {})},
             )
 
         path = request.url.path
@@ -659,8 +669,14 @@ def create_app(settings=None):
         elif path.startswith("/settings"):
             kind = "profile"
 
+        elif path.startswith("/admin/communication"):
+            kind = "communication_error"
+
         elif path.startswith("/admin"):
             kind = "admin"
+
+        elif path.startswith(("/communication", "/messages", "/notifications")) or "/discussions" in path:
+            kind = "communication_error"
 
         retry_url = {
             "/login": "/login",
@@ -685,6 +701,8 @@ def create_app(settings=None):
             )
 
         response.headers["Cache-Control"] = "no-store"
+        if exc.headers:
+            response.headers.update(exc.headers)
 
         return response
 

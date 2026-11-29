@@ -638,6 +638,8 @@ Project source code, system messages, log messages, and development policy docum
 
 ## 15. Permanent Development Principles
 
+For v0.5.0 Communication, keep the feature gate disabled until the administrator verifies the live schema and browser behavior. Report detail access may show only the submitted report and a single reported message snapshot; administrator access must never expose an entire private conversation. Revision `0009_communication_schema_sync` is reported as applied, but DB-001 and UI-003 through UI-005 retain their recorded operator browser rechecks. Source review and unexecuted tests do not establish runtime acceptance.
+
 All development decisions must remain consistent with PHILOSOPHY.md, ROADMAP.md, AGENTS.md, and docs/validation-policy.md.
 
 Security requirements must not be weakened for implementation convenience.

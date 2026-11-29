@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperProfile, DeveloperTechnology, Project, ProjectBookmark, ProjectLike, ProjectTechnology, Release, SocialActivity, Technology, User, UserProfile, utcnow
 from app.core.security import limit_request, require_csrf
+from app.core.communication_notifications import notify
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
 
 
@@ -135,7 +136,11 @@ def setup(templates, settings, factory):
                 if target is None or target.user_id == user.id:
                     raise HTTPException(404, "not_found")
                 if adding:
-                    db.add(DeveloperFollow(follower_id=user.id, following_id=target.user_id))
+                    relation = DeveloperFollow(follower_id=user.id, following_id=target.user_id)
+                    db.add(relation)
+                    if settings.communication_enabled and settings.notifications_enabled:
+                        db.flush()
+                        notify(db, settings, target.user_id, user.id, "follow", relation.id)
                 else:
                     db.execute(delete(DeveloperFollow).where(DeveloperFollow.follower_id == user.id, DeveloperFollow.following_id == target.user_id))
         except IntegrityError:

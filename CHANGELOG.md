@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0] - Communication (development, not released)
+
+### Added
+
+- Communication models and revisions `0008_communication` and `0009_communication_schema_sync`; project discussions and comments, release comments, direct messaging, notification center, preferences, blocking, reporting, and same-origin polling source.
+- Bounded release follower notification jobs and manual administrator batch continuation.
+- Project communication controls, limited administrator report detail, and four-locale Communication interfaces.
+
+### Changed
+
+- Development-target configuration for Communication, disabled by default.
+- Existing follow and release publication transactions create eligible notifications while Communication is enabled.
+- Communication Settings now displays translated save, block, unblock, and report feedback. Administrator report and release notification job lists have pagination; discussion bodies use the existing escaped limited Markdown renderer.
+
+### Verification
+
+- REG-001 homepage recovery was reported as passed by the administrator in a real browser for that recheck only. The current Communication source changes have not been browser validated.
+
+### Validation
+
+- Python tests and browser validation: Not Executed. The administrator reports revision 0009 applied; this source task did not inspect the live schema or run a migration. Release finalization: pending.
+- DB-001 remains open after the earlier operator-observed HTTP 500 on `/communication/unread`; a real-browser recheck is required. UI-005 has a source correction and remains pending manual validation. UI-003 and UI-004 also remain pending manual validation.
+
 ## [0.4.0] - Release Management
 
 ### Added

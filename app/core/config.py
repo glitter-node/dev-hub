@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Glitter DevHub"
-    app_version: str = "0.4.0"
+    app_version: str = "0.5.0"
     app_env: str = "production"
     app_debug: bool = False
     app_host: str = "127.0.0.1"
@@ -87,6 +87,20 @@ class Settings(BaseSettings):
     release_max_total_bytes: int = Field(default=100 * 1024 * 1024, ge=1)
     release_allowed_extensions: list[str] = Field(default_factory=lambda: [".zip", ".tar.gz", ".tgz", ".pdf", ".txt"])
     release_allowed_media_types: list[str] = Field(default_factory=lambda: ["application/zip", "application/gzip", "application/pdf", "text/plain"])
+    communication_enabled: bool = False
+    discussions_enabled: bool = True
+    project_comments_enabled: bool = True
+    release_comments_enabled: bool = True
+    direct_messages_enabled: bool = True
+    notifications_enabled: bool = True
+    content_reporting_enabled: bool = True
+    notification_poll_interval_seconds: int = Field(default=30, ge=5, le=300)
+    message_poll_interval_seconds: int = Field(default=10, ge=5, le=300)
+    discussion_title_max_length: int = Field(default=150, ge=1, le=150)
+    discussion_body_max_length: int = Field(default=20000, ge=1, le=20000)
+    comment_max_length: int = Field(default=5000, ge=1, le=5000)
+    direct_message_max_length: int = Field(default=5000, ge=1, le=5000)
+    report_description_max_length: int = Field(default=2000, ge=1, le=2000)
     media_avatar_max_bytes: int = Field(default=5 * 1024 * 1024, ge=1, le=50 * 1024 * 1024)
     media_cover_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=50 * 1024 * 1024)
     media_gallery_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=50 * 1024 * 1024)

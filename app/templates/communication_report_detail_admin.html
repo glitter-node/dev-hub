@@ -1,0 +1,9 @@
+{% extends 'layout.html' %}
+{% from 'components.html' import utc_time with context %}
+{% block content %}
+<div class="communication-admin-page">
+<header class="page-header"><p><a href="/admin/communication/reports">{{ words.communication_reports_received }}</a></p><h1>{{ words.communication_report_detail }} #{{ report.id }}</h1></header>
+<section class="card"><dl class="communication-report-details"><dt>{{ words.communication_report_status }}</dt><dd>{{ words.get('communication_' ~ report.status, report.status) }}</dd><dt>{{ words.communication_report_reason }}</dt><dd>{{ words.get('communication_reason_' ~ report.reason) }}</dd><dt>{{ words.communication_report_target }}</dt><dd>{{ words.get('communication_target_' ~ report.target_type) }} #{{ report.target_id }}</dd><dt>{{ words.communication_received }}</dt><dd>{{ utc_time(report.created_at) }}</dd><dt>{{ words.communication_report_description }}</dt><dd class="preserve-lines">{{ report.description if report.description else words.communication_no_description }}</dd></dl></section>
+{% if report.target_type == 'message' and report.message_evidence is not none %}<section class="card"><h2>{{ words.communication_report_evidence }}</h2><p class="preserve-lines">{{ report.message_evidence }}</p></section>{% endif %}
+</div>
+{% endblock %}

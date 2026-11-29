@@ -12,6 +12,8 @@ The administrator handles backups, migrations, and schema comparisons during an 
 
 ## Manual Browser Validation
 
+The [v0.5.0 Communication checklist](v0.5.0-manual-browser-validation.md) remains pending until the operator migration and browser checks are complete.
+
 The administrator uses a real browser against the intended environment and records the action, expected result, observed result, and status for each item. Begin at **Pending Manual Validation**. Only the administrator's reported observation permits **Manual Validation Passed** or **Manual Validation Failed**. See the [v0.4.0 checklist](v0.4.0-manual-browser-validation.md) and the [existing milestone procedures](manual-verification.md). Do not perform browser automation or count static review as browser validation.
 
 ## Administrator Approval

@@ -1,5 +1,11 @@
 # Manual browser verification
 
+The [v0.5.0 Communication checklist](v0.5.0-manual-browser-validation.md) is prepared for administrator use after implementation and migration. Its checks remain Pending Manual Validation.
+
+REG-001: the administrator reported that the homepage recovered and displayed normally in a real browser. Record this as **Manual Validation Passed** for that homepage recheck only. No broader v0.5.0 browser or database validation is inferred. The new Communication project policy columns are deferred in the ORM so ordinary project queries do not read them while Communication is disabled; a later administrator recheck is still required after deployment of these source changes.
+
+DB-001: **Open**. The operator browser check returned HTTP 500 for `GET /communication/unread` because the applied `0008_communication` schema did not contain `project_comments.hidden`, while `notification_visible_filter()` correctly applied the current hidden-content policy. The source does not remove the filter. The administrator now reports `0009_communication_schema_sync` as applied. Repeat the read-only schema inspection and Communication browser checks; close DB-001 only after the administrator confirms the response is no longer 500.
+
 The [persistent validation policy](validation-policy.md) applies to all milestones. For v0.4.0, use the [status-tracked manual browser checklist](v0.4.0-manual-browser-validation.md). Existing milestone procedures below remain reference material. The v0.4.0 checklist records the administrator-reported results and distinguishes passed items from items not executed.
 
 ## v0.4.0 Release Management

@@ -212,7 +212,7 @@ for (const form of document.querySelectorAll('[data-preference-form]')) {
       await savePreference(form, value);
       if (kind === 'locale') { saveFormState(); location.reload(); return; }
       document.documentElement.dataset.theme = value;
-      dropdown.querySelector('[data-preference-icon] use').setAttribute('href', icon(value === 'system' ? 'monitor' : value));
+      dropdown.querySelector('[data-preference-icon] use').setAttribute('href', icon(value === 'system' ? 'monitor' : value === 'light' ? 'sun' : 'moon'));
       dropdown.querySelector('[data-preference-label]').textContent = option.querySelector('span:not(.option-check)').textContent;
       for (const item of form.querySelectorAll('[data-preference-value]')) item.setAttribute('aria-pressed', String(item === option));
       closeDropdown(dropdown, true);
