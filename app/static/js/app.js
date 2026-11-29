@@ -386,3 +386,15 @@ if (backToTop) {
   });
   syncBackToTop();
 }
+
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-copy-checksum]');
+  if (!button) return;
+  const checksum = button.dataset.copyChecksum;
+  if (!/^[0-9a-f]{64}$/.test(checksum)) return;
+  try {
+    await navigator.clipboard.writeText(checksum);
+  } catch {
+    button.focus();
+  }
+});

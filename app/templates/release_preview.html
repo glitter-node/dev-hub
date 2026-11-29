@@ -1,0 +1,2 @@
+{% extends 'layout.html' %}
+{% block content %}<header class="page-header"><h1>{{ words.release_preview }}</h1>{% if release_id %}<p><a href="/dashboard/projects/{{ project_id }}/releases/{{ release_id }}/edit">{{ words.edit }}</a></p>{% endif %}</header><article class="card release-notes">{{ rendered_notes|safe }}</article>{% endblock %}

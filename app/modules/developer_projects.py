@@ -14,6 +14,9 @@ from app.core.media import clean_retired_media, encode_image, media_path, open_m
 from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperLink, DeveloperProfile, DeveloperTechnology, MediaAsset, Project, ProjectBookmark, ProjectImage, ProjectLike, ProjectTechnology, SocialActivity, Technology, User, UserProfile, utcnow
 from app.modules.discovery_social import developer_search, follower_counts, like_pattern, page_values, project_like_counts, project_search, record_activity, search_term
 from app.core.security import require_csrf
+from app.core.models import Release
+from app.core.releases import latest_releases, public_release_query
+from app.modules.release_management import cleanup_keys, remove_project_releases
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
 
 SLUG = re.compile(r"[a-z0-9](?:[a-z0-9-]{1,98}[a-z0-9])?\Z")
@@ -248,7 +251,8 @@ def setup(templates, settings, factory):
             likes = db.scalar(select(func.count(ProjectLike.id)).join(User, User.id == ProjectLike.user_id).where(ProjectLike.project_id == project.id, User.status == "active")) or 0
             liked = bool(viewer and db.scalar(select(ProjectLike.id).where(ProjectLike.user_id == viewer.id, ProjectLike.project_id == project.id)))
             bookmarked = bool(viewer and db.scalar(select(ProjectBookmark.id).where(ProjectBookmark.user_id == viewer.id, ProjectBookmark.project_id == project.id)))
-            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "likes": likes, "liked": liked, "bookmarked": bookmarked, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
+            stable, prerelease = latest_releases(db.scalars(public_release_query().where(Release.project_id == project.id, Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
+            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "likes": likes, "liked": liked, "bookmarked": bookmarked, "latest_stable": stable, "latest_prerelease": prerelease, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
 
     @router.get("/categories/{slug}")
     def category_detail(request: Request, slug: str):
@@ -438,7 +442,8 @@ def setup(templates, settings, factory):
             project = owned_project(db, project_id, user.id)
             images = db.scalars(select(ProjectImage).options(selectinload(ProjectImage.media)).where(ProjectImage.project_id == project.id).order_by(ProjectImage.sort_order, ProjectImage.id)).all()
             techs = db.scalars(select(Technology).join(ProjectTechnology).where(ProjectTechnology.project_id == project.id).order_by(Technology.name)).all()
-            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "preview": True})
+            stable, prerelease = latest_releases(db.scalars(select(Release).where(Release.project_id == project.id, Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
+            return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "latest_stable": stable, "latest_prerelease": prerelease, "preview": True})
 
     @router.get("/dashboard/projects/{project_id}/edit")
     def project_edit_page(request: Request, project_id: int):
@@ -525,15 +530,17 @@ def setup(templates, settings, factory):
                 db.execute(delete(ProjectTechnology).where(ProjectTechnology.project_id == project.id))
                 db.execute(delete(ProjectLike).where(ProjectLike.project_id == project.id))
                 db.execute(delete(ProjectBookmark).where(ProjectBookmark.project_id == project.id))
+                release_keys = remove_project_releases(db, project.id)
                 db.execute(delete(SocialActivity).where(SocialActivity.project_id == project.id))
                 db.delete(project)
                 for media_id in media_ids:
                     retire_media(db, db.get(MediaAsset, media_id))
                 db.add(AuditLog(actor_id=user.id, action="project.deleted", target_type="project", target_id=project_id))
-                return media_ids
-        media_ids = await run_in_threadpool(remove)
+                return media_ids, release_keys
+        media_ids, release_keys = await run_in_threadpool(remove)
         for media_id in media_ids:
             await run_in_threadpool(clean_retired_media, factory, settings, media_id)
+        await run_in_threadpool(cleanup_keys, factory, settings, release_keys)
         return RedirectResponse("/dashboard/projects?notice=project_deleted", 303)
 
     async def prepared_upload(request, form, kind):

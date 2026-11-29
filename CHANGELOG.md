@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.4.0] - Release Management
+
+### Added
+
+- Project-scoped releases with semantic versions, draft, published and archived states, notes, changelog entries, hosted files and optional HTTPS links.
+- Owner release dashboard, public release history, project detail highlights, administrator release restrictions, and release publication activity.
+- Private release storage with SHA-256 metadata, approved download request and external click counters, and revision `0007_release_management`.
+- Korean, English, Japanese and Simplified Chinese release interface resources and human-centered project philosophy documents.
+
+### Changed
+
+- Release documentation and roadmap now record v0.4.0 as completed and v0.5.0 Communication as the next planned milestone.
+
+### Fixed
+
+- Explicit release state-transition routes prevent the changelog POST from being intercepted; failed POST requests remain on a local 404 response.
+
+### Security
+
+- SEC-001 was corrected by using explicit same-origin release transition routes and keeping failed POST 404 responses local, without weakening CSRF or CSP protections.
+
+### Validation
+
+- Static source review completed for the v0.4.0 release scope. Operator-reported browser results are recorded in the v0.4.0 checklist. The overall release status is **Release Accepted by Operator**; items not executed are not recorded as passed.
+
 ## [0.3.0] - Discovery & Social
 
 ### Added
@@ -15,7 +40,7 @@
 - Project publication and meaningful public edits record activity in the same transaction.
 - Expanded localization and responsive discovery, dashboard and administration layouts.
 
-The next planned milestone is v0.4.0 Release Management.
+The next planned milestone after v0.4.0 is v0.5.0 Communication.
 
 ## [0.2.0]
 

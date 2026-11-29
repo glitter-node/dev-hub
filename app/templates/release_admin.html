@@ -1,0 +1,15 @@
+{% extends 'admin_layout.html' %}
+{% from 'project_cards.html' import pagination with context %}
+{% block admin_content %}
+<h1>{{ words.release_administration }}</h1>
+<form class="filter-form" method="get">
+  <label>{{ words.search }}<input name="q" value="{{ term }}"></label>
+  <label>{{ words.release_status }}<select name="status"><option value="">{{ words.all }}</option>{% for item in ('draft','published','archived') %}<option value="{{ item }}"{% if item == status %} selected{% endif %}>{{ words.get('release_status_' ~ item) }}</option>{% endfor %}</select></label>
+  <label>{{ words.release_type }}<select name="type"><option value="">{{ words.all }}</option>{% for item in ('stable','pre_release','beta','release_candidate') %}<option value="{{ item }}"{% if item == kind %} selected{% endif %}>{{ words.get('release_type_' ~ item) }}</option>{% endfor %}</select></label>
+  <label>{{ words.release_assets }}<select name="asset"><option value="">{{ words.all }}</option><option value="internal"{% if asset_kind == 'internal' %} selected{% endif %}>{{ words.release_internal }}</option><option value="external"{% if asset_kind == 'external' %} selected{% endif %}>{{ words.release_external }}</option></select></label>
+  <label>{{ words.project_name }}<input name="project" type="number" min="1" value="{{ project_filter }}"></label>
+  <button class="button button-secondary">{{ words.search }}</button>
+</form>
+{% if items %}<div class="management-list">{% for item in items %}<article class="card"><h2><a href="/admin/releases/{{ item.id }}">{{ item.version }} · {{ item.title }}</a></h2><p>{{ item.project.name }} · @{{ item.project.owner.username }} · {{ words.get('release_status_' ~ item.status) }} · {{ words.get('release_type_' ~ item.release_type) }}</p><p>{{ words.release_downloads }}: {{ item.downloads }}</p></article>{% endfor %}</div>{% else %}<p class="empty-state">{{ words.release_empty }}</p>{% endif %}
+{{ pagination(page, total) }}
+{% endblock %}

@@ -98,6 +98,7 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(80), index=True)
     target_type: Mapped[str | None] = mapped_column(String(40))
     target_id: Mapped[int | None] = mapped_column(BigInteger)
+    details: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
 
 class RateLimit(Base):
@@ -201,6 +202,7 @@ class Project(Base):
     owner: Mapped[User] = relationship(foreign_keys=[owner_id])
     category: Mapped[Category | None] = relationship()
     cover_media: Mapped[MediaAsset | None] = relationship(foreign_keys=[cover_media_id])
+    releases: Mapped[list["Release"]] = relationship(back_populates="project")
 
 class ProjectTechnology(Base):
     __tablename__ = "project_technologies"
@@ -252,5 +254,71 @@ class SocialActivity(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    release_id: Mapped[int | None] = mapped_column(ForeignKey("releases.id"), unique=True)
     event_type: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+class Release(Base):
+    __tablename__ = "releases"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_releases_project_version"), Index("ix_releases_project_status", "project_id", "status", "published_at", "id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    version: Mapped[str] = mapped_column(String(200))
+    title: Mapped[str] = mapped_column(String(160))
+    summary: Mapped[str] = mapped_column(String(500), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="draft")
+    release_type: Mapped[str] = mapped_column(String(20))
+    visibility: Mapped[str] = mapped_column(String(10), default="public")
+    downloads: Mapped[int] = mapped_column(BigInteger, default=0)
+    restricted: Mapped[bool] = mapped_column(Boolean, default=False)
+    restriction_reason: Mapped[str | None] = mapped_column(String(500))
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    updated_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    project: Mapped[Project] = relationship(back_populates="releases")
+    assets: Mapped[list["ReleaseAsset"]] = relationship(back_populates="release")
+    changelog: Mapped[list["ReleaseChangelog"]] = relationship(back_populates="release")
+
+class ReleaseAsset(Base):
+    __tablename__ = "release_assets"
+    __table_args__ = (Index("ix_release_assets_release_order", "release_id", "sort_order", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    release_id: Mapped[int] = mapped_column(ForeignKey("releases.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    display_name: Mapped[str] = mapped_column(String(160))
+    original_name: Mapped[str | None] = mapped_column(String(255))
+    storage_key: Mapped[str | None] = mapped_column(String(64), unique=True)
+    external_url: Mapped[str | None] = mapped_column(String(1000))
+    media_type: Mapped[str | None] = mapped_column(String(100))
+    file_size: Mapped[int | None] = mapped_column(BigInteger)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    downloads: Mapped[int] = mapped_column(BigInteger, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, default=0)
+    restricted: Mapped[bool] = mapped_column(Boolean, default=False)
+    restriction_reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    release: Mapped[Release] = relationship(back_populates="assets")
+
+class ReleaseChangelog(Base):
+    __tablename__ = "release_changelog"
+    __table_args__ = (Index("ix_release_changelog_release_order", "release_id", "sort_order", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    release_id: Mapped[int] = mapped_column(ForeignKey("releases.id"), index=True)
+    category: Mapped[str] = mapped_column(String(20))
+    description: Mapped[str] = mapped_column(String(1000))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    release: Mapped[Release] = relationship(back_populates="changelog")
+
+class ReleaseFileCleanup(Base):
+    __tablename__ = "release_file_cleanup"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    storage_key: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

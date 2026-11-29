@@ -9,6 +9,7 @@
     {% if admin_permissions.get('roles.read') %}<a href="/admin/roles"{% if admin_section == 'roles' %} aria-current="page"{% endif %}>{{ icon('shield-check') }}{{ words.roles }}</a>{% endif %}
     {% if admin_permissions.get('audit.read') %}<a href="/admin/audit-logs"{% if admin_section == 'audit' %} aria-current="page"{% endif %}>{{ icon('scroll-text') }}{{ words.audit }}</a>{% endif %}
     {% if admin_permissions.get('content.read') %}<a href="/admin/developers"{% if admin_section == 'developers' %} aria-current="page"{% endif %}>{{ icon('user') }}{{ words.developer_profiles }}</a><a href="/admin/projects"{% if admin_section == 'projects' %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.projects }}</a>{% endif %}
+    {% if admin_permissions.get('content.read') %}<a href="/admin/releases"{% if admin_section == 'releases' %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.releases }}</a>{% endif %}
     {% if admin_permissions.get('catalog.read') %}<a href="/admin/catalog/categories"{% if admin_section == 'categories' %} aria-current="page"{% endif %}>{{ icon('dashboard') }}{{ words.categories }}</a><a href="/admin/catalog/technologies"{% if admin_section == 'technologies' %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.technologies }}</a>{% endif %}
     {% if admin_permissions.get('social.read') %}<a href="/admin/social"{% if admin_section == 'social' %} aria-current="page"{% endif %}>{{ icon('users') }}{{ words.social }}</a>{% endif %}
     <a href="/">{{ icon('arrow-left') }}{{ words.return_to_site }}</a>

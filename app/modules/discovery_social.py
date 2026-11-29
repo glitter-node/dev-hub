@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperProfile, DeveloperTechnology, Project, ProjectBookmark, ProjectLike, ProjectTechnology, SocialActivity, Technology, User, UserProfile, utcnow
+from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperProfile, DeveloperTechnology, Project, ProjectBookmark, ProjectLike, ProjectTechnology, Release, SocialActivity, Technology, User, UserProfile, utcnow
 from app.core.security import limit_request, require_csrf
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
 
@@ -227,7 +227,7 @@ def setup(templates, settings, factory):
                         project_technologies[item_id].append(technology)
                     like_counts = dict(db.execute(select(ProjectLike.project_id, func.count(ProjectLike.id)).join(User, User.id == ProjectLike.user_id).where(ProjectLike.project_id.in_(ids), User.status == "active").group_by(ProjectLike.project_id)).all())
             else:
-                query = select(SocialActivity, Project, User).join(Project, Project.id == SocialActivity.project_id).join(User, User.id == SocialActivity.actor_id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).join(DeveloperFollow, DeveloperFollow.following_id == User.id).where(DeveloperFollow.follower_id == user.id, Project.visibility == "public", Project.owner_id == User.id, User.status == "active", DeveloperProfile.visibility == "public")
+                query = select(SocialActivity, Project, User).join(Project, Project.id == SocialActivity.project_id).join(User, User.id == SocialActivity.actor_id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).join(DeveloperFollow, DeveloperFollow.following_id == User.id).outerjoin(Release, Release.id == SocialActivity.release_id).where(DeveloperFollow.follower_id == user.id, Project.visibility == "public", Project.owner_id == User.id, User.status == "active", DeveloperProfile.visibility == "public", or_(SocialActivity.release_id.is_(None), (Release.status.in_(("published", "archived"))) & (Release.visibility == "public") & (Release.restricted.is_(False))))
                 total = db.scalar(select(func.count()).select_from(query.with_only_columns(SocialActivity.id).order_by().subquery())) or 0
                 activities = db.execute(query.order_by(SocialActivity.created_at.desc(), SocialActivity.id.desc()).limit(size).offset((page_no - 1) * size)).all()
             words = CATALOG[locale_for(request, settings, user)]
@@ -255,7 +255,7 @@ def setup(templates, settings, factory):
             page_no, size = page_values(request)
             query = select(model)
             if section == "activities":
-                query = query.join(Project, Project.id == model.project_id).join(User, User.id == Project.owner_id).where(Project.visibility == "public", User.status == "active")
+                query = query.join(Project, Project.id == model.project_id).join(User, User.id == Project.owner_id).outerjoin(Release, Release.id == SocialActivity.release_id).where(Project.visibility == "public", User.status == "active", or_(SocialActivity.release_id.is_(None), (Release.status.in_(("published", "archived"))) & (Release.visibility == "public") & (Release.restricted.is_(False))))
             if term:
                 pattern = like_pattern(term)
                 if section == "follows":
