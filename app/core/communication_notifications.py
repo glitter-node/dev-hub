@@ -52,10 +52,10 @@ def process_release_job(db, settings, release_id):
 def notification_visible_filter(user_id, collaboration_enabled=False):
     project_visible = visible_filter(user_id, collaboration_enabled)
     public_release = and_(project_visible, or_(Release.visibility == "public", grant_filter(user_id, collaboration_enabled, "release_manager")), Release.status.in_(("published", "archived")), Release.restricted.is_(False)) if collaboration_enabled else and_(public_filter(), Release.visibility == "public", Release.status.in_(("published", "archived")), Release.restricted.is_(False))
-    project_comment = select(ProjectComment.id).join(Project, Project.id == ProjectComment.project_id).where(ProjectComment.id == Notification.target_id, ProjectComment.deleted_at.is_(None), ProjectComment.hidden.is_(False), project_visible).exists()
-    release_comment = select(ReleaseComment.id).join(Release, Release.id == ReleaseComment.release_id).join(Project, Project.id == Release.project_id).where(ReleaseComment.id == Notification.target_id, ReleaseComment.deleted_at.is_(None), ReleaseComment.hidden.is_(False), public_release).exists()
-    discussion = select(ProjectDiscussion.id).join(Project, Project.id == ProjectDiscussion.project_id).where(ProjectDiscussion.id == Notification.target_id, ProjectDiscussion.deleted_at.is_(None), ProjectDiscussion.hidden.is_(False), project_visible).exists()
-    discussion_reply = select(DiscussionReply.id).join(ProjectDiscussion, ProjectDiscussion.id == DiscussionReply.discussion_id).join(Project, Project.id == ProjectDiscussion.project_id).where(DiscussionReply.id == Notification.target_id, DiscussionReply.deleted_at.is_(None), DiscussionReply.hidden.is_(False), ProjectDiscussion.deleted_at.is_(None), ProjectDiscussion.hidden.is_(False), project_visible).exists()
+    project_comment = select(ProjectComment.id).join(Project, Project.id == ProjectComment.project_id).where(ProjectComment.id == Notification.target_id, ProjectComment.deleted_at.is_(None), ProjectComment.hidden.is_(False), ProjectComment.moderation_hidden.is_(False), project_visible).exists()
+    release_comment = select(ReleaseComment.id).join(Release, Release.id == ReleaseComment.release_id).join(Project, Project.id == Release.project_id).where(ReleaseComment.id == Notification.target_id, ReleaseComment.deleted_at.is_(None), ReleaseComment.hidden.is_(False), ReleaseComment.moderation_hidden.is_(False), public_release).exists()
+    discussion = select(ProjectDiscussion.id).join(Project, Project.id == ProjectDiscussion.project_id).where(ProjectDiscussion.id == Notification.target_id, ProjectDiscussion.deleted_at.is_(None), ProjectDiscussion.hidden.is_(False), ProjectDiscussion.moderation_hidden.is_(False), project_visible).exists()
+    discussion_reply = select(DiscussionReply.id).join(ProjectDiscussion, ProjectDiscussion.id == DiscussionReply.discussion_id).join(Project, Project.id == ProjectDiscussion.project_id).where(DiscussionReply.id == Notification.target_id, DiscussionReply.deleted_at.is_(None), DiscussionReply.hidden.is_(False), DiscussionReply.moderation_hidden.is_(False), ProjectDiscussion.deleted_at.is_(None), ProjectDiscussion.hidden.is_(False), ProjectDiscussion.moderation_hidden.is_(False), project_visible).exists()
     message = select(DirectMessage.id).join(DirectConversationParticipant, DirectConversationParticipant.conversation_id == DirectMessage.conversation_id).where(DirectMessage.id == Notification.target_id, DirectConversationParticipant.user_id == user_id).exists()
     follow = select(DeveloperFollow.id).join(DeveloperProfile, DeveloperProfile.user_id == DeveloperFollow.follower_id).join(User, User.id == DeveloperFollow.follower_id).where(DeveloperFollow.id == Notification.target_id, DeveloperFollow.follower_id == Notification.actor_id, DeveloperFollow.following_id == user_id, DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False), User.status == "active").exists()
     release = select(Release.id).join(Project, Project.id == Release.project_id).where(Release.id == Notification.target_id, public_filter(), Release.visibility == "public", Release.status.in_(("published", "archived")), Release.restricted.is_(False)).exists()
@@ -87,13 +87,13 @@ def target_path(db, item, viewer, settings=None):
             return None
         if item.kind in {"project_comment", "comment_reply"}:
             comment = db.get(ProjectComment, item.target_id)
-            if comment is None or comment.deleted_at or comment.hidden:
+            if comment is None or comment.deleted_at or comment.hidden or comment.moderation_hidden:
                 return None
             project_access(db, comment.project_id, viewer, settings)
             return f"/communication/projects/{comment.project_id}/comments"
         if item.kind in {"release_comment", "release_reply"}:
             comment = db.get(ReleaseComment, item.target_id)
-            if comment is None or comment.deleted_at or comment.hidden:
+            if comment is None or comment.deleted_at or comment.hidden or comment.moderation_hidden:
                 return None
             project, release = release_access(db, comment.release_id, viewer, settings=settings)
             return f"/communication/releases/{comment.release_id}/comments"
@@ -102,7 +102,7 @@ def target_path(db, item, viewer, settings=None):
             if item.kind == "discussion_reply" and reply is None:
                 return None
             discussion = db.get(ProjectDiscussion, reply.discussion_id if reply else item.target_id)
-            if discussion is None or discussion.deleted_at or discussion.hidden or reply and (reply.deleted_at or reply.hidden):
+            if discussion is None or discussion.deleted_at or discussion.hidden or discussion.moderation_hidden or reply and (reply.deleted_at or reply.hidden or reply.moderation_hidden):
                 return None
             project = project_access(db, discussion.project_id, viewer, settings)
             return f"/projects/{quote(project.owner.username, safe='')}/{quote(project.slug, safe='')}/discussions/{discussion.id}"

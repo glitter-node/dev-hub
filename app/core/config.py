@@ -162,7 +162,7 @@ class Settings(BaseSettings):
             if self.app_env != "production" or self.app_host not in ("127.0.0.1", "::1"):
                 raise ValueError("Production launch requires production environment and loopback binding")
             if self.cors_enabled or self.api_docs_enabled or self.api_redoc_enabled or self.api_openapi_enabled:
-                raise ValueError("Production launch requires disabled CORS and interactive API documentation")
+                raise ValueError("Production launch requires disabled CORS and API documentation")
             if not self.db_pool_pre_ping or not self.allowed_hosts or any("*" in host for host in self.allowed_hosts) or urlsplit(self.base_url).hostname not in self.allowed_hosts:
                 raise ValueError("Production launch requires explicit allowed hosts and database pre-ping")
             if not re.fullmatch(r"[0-9a-f]{64}", self.production_policy_sha256):

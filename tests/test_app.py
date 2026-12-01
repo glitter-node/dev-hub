@@ -80,7 +80,7 @@ def test_public_routes(monkeypatch):
         assert client.get("/").headers["cross-origin-opener-policy"] == "same-origin"
         token = form_token(client.get("/").text)
         assert client.post("/locale/en", data={"csrf_token": token}).status_code == 200
-        assert "Discover what developers build" in client.get("/").text
+        assert "Discover what members build" in client.get("/").text
 
 def test_host_validation(monkeypatch):
     monkeypatch.setattr(main_module, "make_engine", lambda settings: create_engine("sqlite:///:memory:"))
@@ -99,17 +99,19 @@ def test_documentation_disabled_and_oauth_redirect_absent(monkeypatch):
         for path in ("/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"):
             assert client.get(path).status_code == 404
 
-def test_public_documentation_uses_scoped_csp(monkeypatch):
+def test_public_documentation_uses_same_origin_schema(monkeypatch):
     monkeypatch.setattr(main_module, "make_engine", lambda settings: create_engine("sqlite:///:memory:"))
     settings = Settings(allowed_hosts=["testserver"], api_docs_enabled=True, api_openapi_enabled=True, api_redoc_enabled=True, api_docs_access="public")
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), follow_redirects=False) as client:
         docs = client.get("/docs")
-        assert docs.status_code == 200
-        assert "'sha256-" in docs.headers["content-security-policy"]
-        assert "https://cdn.jsdelivr.net" in docs.headers["content-security-policy"]
-        assert "https://cdn.jsdelivr.net" not in client.get("/").headers["content-security-policy"]
+        assert docs.status_code == 303
+        assert docs.headers["location"] == "/openapi.json"
+        assert docs.headers["content-security-policy"].startswith("default-src 'none'")
+        assert "https://" not in docs.headers["content-security-policy"]
         assert client.get("/openapi.json").status_code == 200
-        assert client.get("/redoc").status_code == 200
+        redoc = client.get("/redoc")
+        assert redoc.status_code == 303
+        assert redoc.headers["location"] == "/openapi.json"
 
 def test_admin_documentation_requires_login(monkeypatch):
     monkeypatch.setattr(main_module, "make_engine", lambda settings: create_engine("sqlite:///:memory:"))

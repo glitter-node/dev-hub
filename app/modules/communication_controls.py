@@ -23,24 +23,24 @@ def report_target(db, user, kind, target_id, settings=None):
         return public_report_target(db, settings, kind, target_id)
     if kind == "discussion":
         item = db.get(ProjectDiscussion, target_id)
-        if item and not item.hidden and not item.deleted_at:
+        if item and not item.hidden and not item.moderation_hidden and not item.deleted_at:
             project_access(db, item.project_id, user, settings)
             return item, item.author_id
     elif kind == "discussion_reply":
         item = db.get(DiscussionReply, target_id)
-        if item and not item.hidden and not item.deleted_at:
+        if item and not item.hidden and not item.moderation_hidden and not item.deleted_at:
             discussion = db.get(ProjectDiscussion, item.discussion_id)
-            if discussion and not discussion.hidden and not discussion.deleted_at:
+            if discussion and not discussion.hidden and not discussion.moderation_hidden and not discussion.deleted_at:
                 project_access(db, discussion.project_id, user, settings)
                 return item, item.author_id
     elif kind == "project_comment":
         item = db.get(ProjectComment, target_id)
-        if item and not item.hidden and not item.deleted_at:
+        if item and not item.hidden and not item.moderation_hidden and not item.deleted_at:
             project_access(db, item.project_id, user, settings)
             return item, item.author_id
     elif kind == "release_comment":
         item = db.get(ReleaseComment, target_id)
-        if item and not item.hidden and not item.deleted_at:
+        if item and not item.hidden and not item.moderation_hidden and not item.deleted_at:
             project, release = release_access(db, item.release_id, user, settings=settings)
             return item, item.author_id
     elif kind == "message":

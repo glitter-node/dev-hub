@@ -12,6 +12,7 @@
     <section class="card">
       <p>Glitter DevHub</p>
       <h1>{{ words['production_state_' ~ service_state] }}</h1>
+      <p>{{ words.production_version }}: {{ settings.app_version }}</p>
       <p>{{ words['production_detail_' ~ service_state] }}</p>
       {% if service_notice %}<h2>{{ words.production_notice }}</h2><p class="preserve-lines">{{ service_notice[locale] }}</p>{% endif %}
       <p><a href="/">{{ words.home }}</a> · <a href="/status">{{ words.production_status }}</a></p>

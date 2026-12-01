@@ -20,7 +20,6 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.openapi.docs import get_swagger_ui_html
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.cors import CORSMiddleware
@@ -55,7 +54,7 @@ from app.modules.security_operations import setup as security_operations_router
 from app.modules.public_beta import setup as public_beta_router
 from app.modules.production import setup as production_router
 from app.core.production import load_notice, production_checks, schema_revision_matches, maintenance_response, AccessQueryRedaction
-from app.core.security_headers import SecurityHeadersMiddleware, apply_security_headers, docs_csp
+from app.core.security_headers import SecurityHeadersMiddleware, apply_security_headers
 from app.core.theme import parse_theme_hue
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render, LANGUAGES
 from app.core.collaboration import public_filter
@@ -169,6 +168,7 @@ def create_app(settings=None):
 
                 logger.info("[block_ip] watcher started")
 
+            logger.info("Application version: %s", settings.app_version)
             yield
 
         finally:
@@ -300,21 +300,7 @@ def create_app(settings=None):
 
             if denial is not None:
                 return denial
-
-            response = get_swagger_ui_html(
-                openapi_url="/openapi.json",
-                title=f"{settings.app_name} API",
-                swagger_js_url="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js",
-                swagger_css_url="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css",
-                swagger_favicon_url="/static/favicon.svg",
-            )
-
-            body = bytes(response.body).decode("utf-8")
-            result = HTMLResponse(body)
-
-            request.state.docs_csp = docs_csp(body)
-
-            return result
+            return RedirectResponse("/openapi.json", 303)
 
         if settings.api_redoc_enabled:
             @app.get("/redoc", include_in_schema=False)
@@ -323,14 +309,7 @@ def create_app(settings=None):
 
                 if denial is not None:
                     return denial
-
-                body = f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{settings.app_name} API</title><link rel="icon" href="/static/favicon.svg"></head><body><redoc spec-url="/openapi.json"></redoc><script src="https://cdn.jsdelivr.net/npm/redoc@2/bundles/redoc.standalone.js"></script></body></html>'
-
-                result = HTMLResponse(body)
-
-                request.state.docs_csp = docs_csp(body)
-
-                return result
+                return RedirectResponse("/openapi.json", 303)
 
     @app.middleware("http")
     async def maintenance(request, call_next):

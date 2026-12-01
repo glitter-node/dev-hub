@@ -42,6 +42,14 @@ def test_inaccessible_report_target_is_hidden():
     assert denied.value.status_code == 404
 
 
+@pytest.mark.parametrize("kind", ("discussion", "discussion_reply", "project_comment", "release_comment"))
+def test_moderation_restricted_report_target_is_hidden(kind):
+    item = SimpleNamespace(hidden=False, moderation_hidden=True, deleted_at=None)
+    with pytest.raises(HTTPException) as denied:
+        report_target(SimpleNamespace(get=lambda *_: item), SimpleNamespace(id=3), kind, 9)
+    assert denied.value.status_code == 404
+
+
 def test_control_gate_blocks_before_database_access():
     with pytest.raises(HTTPException) as denied:
         require_feature(SimpleNamespace(communication_enabled=False))

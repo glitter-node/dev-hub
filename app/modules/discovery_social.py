@@ -10,6 +10,7 @@ from app.core.collaboration import can_manage, public_filter, personal_project_f
 from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperProfile, DeveloperTechnology, Project, ProjectBookmark, ProjectLike, ProjectTechnology, Release, SocialActivity, Technology, User, UserProfile, utcnow
 from app.core.security import limit_request, require_csrf
 from app.core.communication_notifications import notify
+from app.core.communication import blocked
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
 
 
@@ -134,7 +135,7 @@ def setup(templates, settings, factory):
                 user = member(request, db)
                 limit_request(db, f"social:{user.id}", 90, 3600)
                 target = db.scalar(public_developers().where(User.username == username))
-                if target is None or target.user_id == user.id:
+                if target is None or target.user_id == user.id or adding and blocked(db, user.id, target.user_id):
                     raise HTTPException(404, "not_found")
                 if adding:
                     relation = DeveloperFollow(follower_id=user.id, following_id=target.user_id)

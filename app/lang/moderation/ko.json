@@ -34,7 +34,7 @@
   "communication_resolved": "처리 완료",
   "communication_dismissed": "기각",
   "communication_target_project": "프로젝트",
-  "communication_target_developer": "개발자 프로필",
+  "communication_target_developer":"회원 프로필",
   "communication_target_organization": "조직",
   "communication_target_release": "릴리스",
   "communication_target_user": "사용자",

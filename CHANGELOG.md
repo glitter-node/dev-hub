@@ -1,6 +1,32 @@
 # Changelog
 
-The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. Local HEAD is `c2b05c0` and no v1.0.0 tag was observed; Git release has not been confirmed.
+The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. Local HEAD, `v1.0.0` and `rollback-v1.0.0` resolve to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`; GitHub Release publication was not verified.
+
+## Unreleased
+
+### Added
+
+- Added Glitter.kr's standard MIT `LICENSE`, third-party license guidance, contribution guidance and a local dependency license inventory.
+
+### Changed
+
+- Unified member-facing account and public profile wording across Korean, English, Japanese and Simplified Chinese while retaining internal role and URL compatibility.
+- Retained optional `/docs` and `/redoc` URLs as redirects to the access-controlled OpenAPI JSON; interactive viewers and their CDN resources are no longer served.
+- Expanded source, route, schema, license and operator verification audit records without changing production data or applied migrations.
+- Documented separate platform, schema, policy, API, user release and asset cache version responsibilities.
+- Logged the configured application version after successful startup checks.
+
+### Fixed
+
+- Corrected the example application and policy versions and current release references in active documentation.
+- Displayed the configured application version on the service status page.
+
+### Security
+
+- Preserved the earlier request-framing correction and recorded remaining proxy, privilege, authorization and supply-chain review requirements.
+- Removed the separate documentation CSP exception and enforced the same-origin application policy on optional documentation responses.
+- Checked moderation restrictions independently of ordinary hidden state in discussion, comment, report and notification paths; locked comment/discussion rows during state-changing operations that recheck those restrictions.
+- Prevented a new follow relationship when either member has blocked the other, while retaining unfollow and existing relationship data.
 
 ## [1.0.0] - Production (development complete; operator validation reported passed)
 
@@ -9,7 +35,7 @@ The ten planned development milestones from v0.1.0 through v1.0.0 are complete. 
 - Owner-scoped privacy requests, dedicated staff permissions, bounded intake, audited revision-checked processing and withdrawal.
 - Explicit closed-request text retention tool (disabled by default), offline backup manifest verification, standard Uvicorn access query redaction and production preflight.
 - Additive revision `0015_production`, four-language UI, operational runbook and manual validation checklist.
-- The operator reports migration `0015_production` applied, browser checks 26/26 and operational checks 8/8 passed, both preflights passed, production configuration active, and policies approved. Production-setting server startup logs and Git release are not evidenced by this documentation update. Automated tests were not run for this update.
+- The operator reports migration `0015_production` applied, browser checks 26/26 and operational checks 8/8 passed, both preflights passed, production configuration active, and policies approved. Production-setting server startup logs were not evidenced by this documentation update. The Git release tags were confirmed in a later audit; automated tests were not run for this update.
 
 ## [0.9.0] - Public Beta (release readiness completed)
 

@@ -36,7 +36,7 @@ class RequestLimitsMiddleware:
         sizes = [value for key, value in headers if key == b"content-length"]
         transfer = [value for key, value in headers if key == b"transfer-encoding"]
         limit = body_limit(self.settings, scope["path"])
-        if len(sizes) > 1 or (sizes and transfer) or (sizes and (len(sizes[0]) > 20 or not sizes[0].isdigit())):
+        if len(sizes) > 1 or len(transfer) > 1 or (transfer and transfer[0].lower() != b"chunked") or (sizes and transfer) or (sizes and (len(sizes[0]) > 20 or not sizes[0].isdigit())):
             await PlainTextResponse("Invalid request framing", 400, headers={"Cache-Control": "no-store"})(scope, receive, send)
             return
         if sizes and int(sizes[0]) > limit:

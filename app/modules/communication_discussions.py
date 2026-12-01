@@ -31,8 +31,9 @@ def setup(templates, settings, factory):
             require_project_writable(project)
         return project, viewer
 
-    def thread(db, project, discussion_id):
-        discussion = db.scalar(select(ProjectDiscussion).where(ProjectDiscussion.id == discussion_id, ProjectDiscussion.project_id == project.id, ProjectDiscussion.deleted_at.is_(None)))
+    def thread(db, project, discussion_id, lock=False):
+        query = select(ProjectDiscussion).where(ProjectDiscussion.id == discussion_id, ProjectDiscussion.project_id == project.id, ProjectDiscussion.deleted_at.is_(None))
+        discussion = db.scalar(query.with_for_update() if lock else query)
         if discussion is None:
             raise HTTPException(404, "not_found")
         return discussion
@@ -47,7 +48,7 @@ def setup(templates, settings, factory):
             project, viewer = context(db, request, username, slug)
             page = page_number(request)
             category = request.query_params.get("category", "")
-            query = select(ProjectDiscussion).where(ProjectDiscussion.project_id == project.id, ProjectDiscussion.deleted_at.is_(None), ProjectDiscussion.hidden.is_(False))
+            query = select(ProjectDiscussion).where(ProjectDiscussion.project_id == project.id, ProjectDiscussion.deleted_at.is_(None), ProjectDiscussion.hidden.is_(False), ProjectDiscussion.moderation_hidden.is_(False))
             if category in CATEGORIES:
                 query = query.where(ProjectDiscussion.category == category)
             total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
@@ -104,7 +105,7 @@ def setup(templates, settings, factory):
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
             require_project_writable(project)
-            item = thread(db, project, discussion_id)
+            item = thread(db, project, discussion_id, True)
             if not project.discussions_enabled or item.moderation_hidden or item.hidden and not can_manage(db,settings,project,user.id,True) or item.locked and not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(409, "communication_locked")
             if blocked(db, user.id, item.author_id):
@@ -126,8 +127,8 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            item = thread(db, project, discussion_id)
-            if item.author_id != user.id or item.hidden:
+            item = thread(db, project, discussion_id, True)
+            if item.author_id != user.id or item.hidden or item.moderation_hidden:
                 raise HTTPException(404, "not_found")
             item.title = bounded_text(form.get("title"), settings.discussion_title_max_length)
             item.body = bounded_text(form.get("body"), settings.discussion_body_max_length)
@@ -144,7 +145,7 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            item = thread(db, project, discussion_id)
+            item = thread(db, project, discussion_id, True)
             if item.author_id != user.id:
                 raise HTTPException(404, "not_found")
             item.deleted_at = utcnow()
@@ -164,8 +165,8 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            item = thread(db, project, discussion_id)
-            if action in {"pin", "unpin", "lock", "unlock"} and not can_manage(db,settings,project,user.id,True) or action in {"resolve", "reopen"} and (item.category != "question" or user.id != item.author_id and not can_manage(db,settings,project,user.id,True)):
+            item = thread(db, project, discussion_id, True)
+            if item.moderation_hidden or action in {"pin", "unpin", "lock", "unlock"} and not can_manage(db,settings,project,user.id,True) or action in {"resolve", "reopen"} and (item.category != "question" or user.id != item.author_id and not can_manage(db,settings,project,user.id,True)):
                 raise HTTPException(404, "not_found")
             setattr(item, {"pin": "pinned", "unpin": "pinned", "lock": "locked", "unlock": "locked", "resolve": "resolved", "reopen": "resolved"}[action], action in {"pin", "lock", "resolve"})
         return RedirectResponse(f"{base(username, slug)}/{discussion_id}", 303)
@@ -178,9 +179,9 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            item = thread(db, project, discussion_id)
-            reply = db.scalar(select(DiscussionReply).where(DiscussionReply.id == reply_id, DiscussionReply.discussion_id == item.id, DiscussionReply.deleted_at.is_(None)))
-            if reply is None or reply.author_id != user.id or reply.hidden:
+            item = thread(db, project, discussion_id, True)
+            reply = db.scalar(select(DiscussionReply).where(DiscussionReply.id == reply_id, DiscussionReply.discussion_id == item.id, DiscussionReply.deleted_at.is_(None)).with_for_update())
+            if item.moderation_hidden or reply is None or reply.author_id != user.id or reply.hidden or reply.moderation_hidden:
                 raise HTTPException(404, "not_found")
             reply.body = bounded_text(form.get("body"), settings.comment_max_length)
             reply.updated_at = utcnow()
@@ -193,7 +194,7 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            item = thread(db, project, discussion_id)
+            item = thread(db, project, discussion_id, True)
             reply = db.scalar(select(DiscussionReply).where(DiscussionReply.id == reply_id, DiscussionReply.discussion_id == item.id, DiscussionReply.deleted_at.is_(None)))
             if reply is None or reply.author_id != user.id:
                 raise HTTPException(404, "not_found")
@@ -211,7 +212,7 @@ def setup(templates, settings, factory):
             project, _ = context(db, request, username, slug)
             if not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(404, "not_found")
-            item = thread(db, project, discussion_id)
+            item = thread(db, project, discussion_id, True)
             item = db.get(ProjectDiscussion, item.id, with_for_update=True, populate_existing=True)
             if item.moderation_hidden:
                 raise HTTPException(409, "moderation_restricted")
@@ -228,12 +229,12 @@ def setup(templates, settings, factory):
             project, _ = context(db, request, username, slug)
             if not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(404, "not_found")
-            item = thread(db, project, discussion_id)
+            item = thread(db, project, discussion_id, True)
             reply = db.scalar(select(DiscussionReply).where(DiscussionReply.id == reply_id, DiscussionReply.discussion_id == item.id))
             if reply is None:
                 raise HTTPException(404, "not_found")
             reply = db.get(DiscussionReply, reply.id, with_for_update=True, populate_existing=True)
-            if reply.moderation_hidden:
+            if item.moderation_hidden or reply.moderation_hidden:
                 raise HTTPException(409, "moderation_restricted")
             reply.hidden = request.url.path.endswith("/hide")
         return RedirectResponse(f"{base(username, slug)}/{discussion_id}", 303)

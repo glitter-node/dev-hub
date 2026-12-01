@@ -1,0 +1,17 @@
+# Version management policy
+
+Glitter DevHub follows [Semantic Versioning 2.0.0](https://semver.org/) for platform releases. The official released baseline is `v1.0.0` at commit `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. Uncommitted changes are Unreleased and do not change that release or its tags.
+
+| Version type | Authority | Change and reference procedure |
+| --- | --- | --- |
+| Application | External `APP_VERSION`, loaded by `Settings.app_version`; source default `1.0.0` | Operator selects a new value only for an approved release. FastAPI metadata, common UI, status page, admin page and startup log read the same setting. Update the example and current release documents together. Do not change policy versions with it. |
+| Database schema | Alembic revision chain; current source head `0015_production` | Add a new revision with the current head as `down_revision`. Preserve applied revisions. Operator backs up and applies it separately. The production readiness check currently expects `0015_production` and must be updated only with an approved schema release. |
+| API | Existing routes and FastAPI OpenAPI metadata | There is no independent `/vN` API namespace or `API_VERSION` variable. `FastAPI.version` reflects the application version when OpenAPI is enabled. Introduce separate API versioning only with a reviewed compatibility need. |
+| Terms and Privacy | Approved external policy bundle plus `TERMS_VERSION` and `PRIVACY_VERSION` | Change only through policy approval, matching file versions, exact SHA-256 pin and consent procedure. Existing acceptance records are historical. Community policy has a version in the approved bundle but no separate environment setting. |
+| Dependency/package | `requirements.txt` | Package versions are dependency constraints, not platform versions. No package metadata declares a separate application version. Review and approve dependency changes independently. |
+| Member project and release | Member supplied project/release records | Preserve creator values and published release immutability. Do not require Semantic Versioning for member work. |
+| Static asset cache | `RevalidatingStaticFiles` cache headers in `app/main.py` | CSS and JavaScript use `max-age=0, must-revalidate`; they have no independent cache version. Other static assets use bounded cache headers. Review caching when changing asset delivery; avoid an invented duplicate version constant. |
+
+For platform versions, increment MAJOR for incompatible public API changes, MINOR for backward compatible functionality or public deprecation, and PATCH for backward compatible fixes. A documentation-only correction may need no application release. Pre-release identifiers sort below the corresponding normal version; build metadata does not change precedence. Compare numeric components and pre-release identifiers according to SemVer, never lexicographically (`1.0.10` is later than `1.0.2`). No platform version ordering code was found in the reviewed source, so no comparator is introduced. The administrator selects any subsequent version after scope, compatibility, security and manual validation review; this policy does not assign one automatically.
+
+Git development milestones and Git tags differ. v0.6.0 through v0.9.0 are completed milestones incorporated into v1.0.0 without separate release tags. A GitHub Release page is a separate publication record and has not been verified here. Never move an existing release or rollback tag.

@@ -1,0 +1,19 @@
+# Version consistency audit
+
+## Baseline and outcome
+
+The official release is v1.0.0 Production. Local `main`, `origin/main`, `v1.0.0` and `rollback-v1.0.0` resolve to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The remote GitHub Release publication was not checked. The current working tree contains Unreleased source and documentation changes, including a pre-existing security correction in `app/core/http_limits.py` and pre-existing untracked security/license/legal audit documents. Those files were preserved.
+
+The external environment was read only for named non-secret flags and version values: `APP_VERSION=1.0.0`, `APP_ENV=production`, `PRODUCTION_ENABLED=true`, `PUBLIC_BETA_ENABLED=true`, `BETA_FEEDBACK_ENABLED=true`, `COMMUNICATION_ENABLED=true`, `COLLABORATION_ENABLED=true`, `MODERATION_ENABLED=true`, `PRIVACY_REQUESTS_ENABLED=true`, `POLICIES_READY=true`, `REGISTRATION_ENABLED=true`, and `MAINTENANCE_MODE=false`. `PRODUCTION_POLICY_SHA256` and `BETA_POLICY_FILE` are configured but their values are withheld. The approved external bundle metadata reports Terms, Privacy and Community versions `1.0.0`; content and approval were not changed. This is a file observation, not proof of the running process or production schema.
+
+## Findings and changes
+
+- `Settings.app_version` was already the shared application setting. `.env.example` still said `0.9.0` and used date strings for Terms and Privacy. Those three example values now reflect the released baseline, while operator owned configuration remains untouched.
+- README, CHANGELOG, ROADMAP, validation policy and the production runbook contained stale claims that the v1.0.0 Git tag did not exist or that HEAD was `c2b05c0`. Active current-state text now records the observed release commit. Historical milestone validation reports were preserved.
+- The public status page did not show the configured application version. It now uses `settings.app_version`; startup logging uses the same setting. Footer, administrator production page and FastAPI metadata already used it.
+- Production overlay translations already replace the beta title, guide, notice, contact and feedback labels in all four locales. Beta route names and feature flags remain for compatibility. Developer directory labels refer to the opt-in developer profile directory; account administration labels refer to members/users. A wholesale replacement would erase a meaningful distinction.
+- No platform SemVer string ordering code was found. Member release version strings are creator data and remain unrestricted. Version responsibilities and change rules are in `docs/versioning-policy.md`.
+
+## Limits
+
+Source static review does not establish a deployed version, effective proxy policy, browser rendering, database revision, policy fingerprint match, GitHub Release page, independent security audit or legal approval. Prior operator validation records remain historical evidence only. No Python, browser automation, HTTP request, migration, service operation, package installation or Git mutation was performed. See `source-integrity.md` and `manual-verification.md` for remaining checks.

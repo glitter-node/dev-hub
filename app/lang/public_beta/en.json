@@ -24,7 +24,7 @@
   "beta_restore": "Show dashboard guide",
   "beta_step_preferences": "Choose language and appearance",
   "beta_step_security": "Review account sessions and security",
-  "beta_step_profile": "Create or edit a developer profile (optional)",
+  "beta_step_profile":"Create or edit a member profile (optional)",
   "beta_step_project": "Manage or create a project (optional)",
   "beta_step_discover": "Discover people and projects",
   "beta_step_communication": "Review communication and privacy preferences",

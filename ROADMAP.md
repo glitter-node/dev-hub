@@ -13,9 +13,9 @@ The milestones follow [PHILOSOPHY.md](PHILOSOPHY.md). Each feature should help p
 | v0.7.0 | Administration & Moderation | Respect each other | Release readiness completed; operator validation passed |
 | v0.8.0 | Security & Performance | Develop with confidence | Release readiness completed; operator validation passed |
 | v0.9.0 | Public Beta | Open to everyone | Release readiness completed; operator validation passed |
-| v1.0.0 | Production | Develop with passion and grow together | Development completed; operator validation reported passed; Git release unconfirmed |
+| v1.0.0 | Production | Develop with passion and grow together | Released; operator validation reported passed |
 
-All ten planned development milestones, v0.1.0 through v1.0.0, are complete. Further work moves to production service operation, maintenance, security updates, accessibility and continuous improvement. Development completion is distinct from the Git release state.
+All ten planned development milestones, v0.1.0 through v1.0.0, are complete. The `v1.0.0` and `rollback-v1.0.0` Git tags both resolve to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. Milestones v0.6.0 through v0.9.0 were incorporated into v1.0.0 without separate Git release tags. Further work moves to production service operation, maintenance, security updates, accessibility and continuous improvement.
 
 Before scoping a later version, read the philosophy, validate value for creators and visitors, protect privacy and independent participation, and document the operational cost. Keep basic safety and authorization in each milestone rather than deferring them to a later security release.
 

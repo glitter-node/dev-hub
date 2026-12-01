@@ -39,7 +39,7 @@ def setup(templates, settings, factory):
         return f"/communication/{kind}/{parent_id}/comments"
 
     def comment(db, model, column, parent_id, comment_id):
-        item = db.scalar(select(model).where(model.id == comment_id, column == parent_id))
+        item = db.scalar(select(model).where(model.id == comment_id, column == parent_id).with_for_update())
         if item is None:
             raise HTTPException(404, "not_found")
         return item
@@ -84,7 +84,7 @@ def setup(templates, settings, factory):
                     raise HTTPException(422, "invalid_input")
                 root = comment(db, model, column, parent_id, int(root_id))
                 target = comment(db, model, column, parent_id, int(reply_to_id))
-                if root.root_id is not None or target.id != root.id and target.root_id != root.id or root.deleted_at is not None or root.hidden or target.deleted_at is not None or target.hidden:
+                if root.root_id is not None or target.id != root.id and target.root_id != root.id or root.deleted_at is not None or root.hidden or root.moderation_hidden or target.deleted_at is not None or target.hidden or target.moderation_hidden:
                     raise HTTPException(404, "not_found")
                 if blocked(db, user.id, target.author_id) or blocked(db, user.id, root.author_id):
                     raise HTTPException(403, "forbidden")
@@ -108,7 +108,7 @@ def setup(templates, settings, factory):
             _, _, _, model, column = scope(db, request, kind, parent_id, True)
             user = require_member(request, db, settings)
             item = comment(db, model, column, parent_id, comment_id)
-            if item.author_id != user.id or item.deleted_at is not None or item.hidden:
+            if item.author_id != user.id or item.deleted_at is not None or item.hidden or item.moderation_hidden:
                 raise HTTPException(404, "not_found")
             item.body = bounded_text(form.get("body"), settings.comment_max_length)
             item.updated_at = utcnow()
