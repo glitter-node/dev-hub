@@ -92,7 +92,9 @@ def bounded_text(value, maximum):
 
 def page_number(request):
     value = request.query_params.get("page", "1")
-    return min(int(value), 10000) if value.isdigit() and len(value) <= 6 and int(value) > 0 else 1
+    if not value.isascii() or not value.isdigit() or len(value) > 6:
+        return 1
+    return max(1, min(int(value), 10000))
 
 
 def communication_limit(db, kind, user_id, maximum, seconds):
