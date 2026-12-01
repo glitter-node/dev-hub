@@ -1,0 +1,4 @@
+{% extends 'layout.html' %}
+{% block content %}
+<section class="panel"><h1>{{ words.beta_registration_closed }}</h1>{% if not beta_policies %}<p>{{ words.beta_policy_unavailable }}</p>{% endif %}<p>{% if settings.service_policies_enabled %}<a href="/beta">{{ words.beta_help }}</a> · {% endif %}<a href="/login">{{ words.sign_in }}</a></p></section>
+{% endblock %}

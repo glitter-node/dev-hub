@@ -7,10 +7,25 @@ function poll(endpoint, interval, handle) {
   let controller;
   let failures = 0;
   let stopped = false;
+  let suspended = false;
+  const available = () => !stopped && !suspended && !authFailed && !document.hidden && navigator.onLine;
+  const schedule = delay => {
+    window.clearTimeout(timer);
+    if (available()) timer = window.setTimeout(tick, delay);
+  };
+  const pause = () => {
+    window.clearTimeout(timer);
+    controller?.abort();
+  };
   const tick = async () => {
-    if (stopped || authFailed || document.hidden || controller) return;
+    if (!available() || controller) return;
     controller = new AbortController();
-    let delay = interval;
+    let timedOut = false;
+    let delay = interval + Math.random() * Math.min(interval * 0.1, 1000);
+    const deadline = window.setTimeout(() => {
+      timedOut = true;
+      controller?.abort();
+    }, 15000);
     try {
       const response = await fetch(endpoint(), { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
       if (response.status === 401) {
@@ -18,9 +33,14 @@ function poll(endpoint, interval, handle) {
         authFailed = true;
         return;
       }
-      if (response.status === 429) {
+      if (response.status === 403 || response.status === 404) {
+        stopped = true;
+        return;
+      }
+      if (response.status === 429 || response.status === 503) {
+        failures = Math.min(failures + 1, 5);
         const retry = Number(response.headers.get('Retry-After'));
-        delay = Number.isFinite(retry) && retry > 0 ? Math.min(retry * 1000, 300000) : interval * 2;
+        delay = Number.isFinite(retry) && retry > 0 ? Math.max(retry * 1000, interval) : Math.min(interval * 2 ** failures, 300000);
       } else if (!response.ok) {
         throw new Error('Polling failed');
       } else {
@@ -28,26 +48,33 @@ function poll(endpoint, interval, handle) {
         failures = 0;
       }
     } catch (error) {
-      if (error.name !== 'AbortError') {
+      if (error.name !== 'AbortError' || timedOut) {
         failures = Math.min(failures + 1, 5);
         delay = Math.min(interval * 2 ** failures, 300000);
       }
     } finally {
+      window.clearTimeout(deadline);
       controller = undefined;
-      if (!stopped && !authFailed && !document.hidden) timer = window.setTimeout(tick, delay);
+      schedule(delay);
     }
   };
   document.addEventListener('visibilitychange', () => {
-    window.clearTimeout(timer);
-    if (document.hidden) controller?.abort();
-    else if (!stopped && !authFailed) timer = window.setTimeout(tick, 0);
+    if (document.hidden) pause();
+    else schedule(Math.random() * 500);
   });
+  window.addEventListener('offline', pause);
+  window.addEventListener('online', () => schedule(Math.random() * 500));
   window.addEventListener('pagehide', () => {
-    stopped = true;
-    window.clearTimeout(timer);
-    controller?.abort();
+    suspended = true;
+    pause();
   });
-  if (!document.hidden) timer = window.setTimeout(tick, 0);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      suspended = false;
+      schedule(Math.random() * 500);
+    }
+  });
+  schedule(Math.random() * 500);
 }
 
 if (header) {

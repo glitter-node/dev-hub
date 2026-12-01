@@ -1,0 +1,18 @@
+{% extends 'layout.html' %}
+{% from 'components.html' import utc_time with context %}
+{% block content %}
+<header class="page-header"><h1>{{ words.beta_onboarding }}</h1>{% include 'dashboard_nav.html' %}</header>
+<section class="card"><p>{{ words.beta_optional }}</p><ul>
+<li><a href="/settings/profile">{{ words.beta_step_preferences }}</a></li>
+<li><a href="/settings/sessions">{{ words.beta_step_security }}</a></li>
+<li><a href="/dashboard/profile">{{ words.beta_step_profile }}</a></li>
+<li><a href="/dashboard/projects">{{ words.beta_step_project }}</a></li>
+<li><a href="/discover">{{ words.beta_step_discover }}</a></li>
+{% if settings.communication_enabled %}<li><a href="/communication/settings">{{ words.beta_step_communication }}</a></li>{% endif %}
+</ul><p>{{ words.beta_visibility }}</p><form method="post" action="/dashboard/onboarding"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-secondary" name="action" value="{{ 'restore' if onboarding_dismissed else 'dismiss' }}">{{ words.beta_restore if onboarding_dismissed else words.beta_dismiss }}</button></form></section>
+<section class="card"><h2>{{ words.beta_policies_title }}</h2>
+{% if beta_policies %}{% if policy_accepted %}<p role="status">{{ words.beta_policy_accepted }}</p><p><a href="/policies/terms">{{ words.beta_terms }}</a> · <a href="/policies/privacy">{{ words.beta_privacy }}</a> · <a href="/policies/community">{{ words.beta_community }}</a></p>{% else %}<p>{{ words.beta_review_policies }}</p><form method="post" action="/dashboard/onboarding/accept"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% include 'beta_policy_fields.html' %}<label class="consent-row"><input type="checkbox" name="terms" required> {{ words.agree_terms }}</label><label class="consent-row"><input type="checkbox" name="privacy" required> {{ words.agree_privacy }}</label><button class="button button-primary">{{ words.beta_accept }}</button></form>{% endif %}{% else %}<p>{{ words.beta_policy_unavailable }}</p>{% endif %}
+{% if policy_history %}<h3>{{ words.beta_history }}</h3><ul>{% for record in policy_history %}<li>{{ words.beta_terms }} {{ record.terms_version }} · {{ words.beta_privacy }} {{ record.privacy_version }} · {{ utc_time(record.created_at) }}</li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="card"><h2>{{ words.beta_feedback }}</h2><a href="/dashboard/feedback">{{ words.beta_feedback }}</a></section>
+{% endblock %}

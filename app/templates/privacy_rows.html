@@ -1,0 +1,4 @@
+{% if privacy_rows %}
+<ul class="beta-feedback-list">{% for row in privacy_rows %}<li><a href="{{ '/admin/privacy/' if admin_section == 'privacy' else '/dashboard/privacy/' }}{{ row.id }}">#{{ row.id }} · {{ words['production_kind_' ~ row.kind] }}</a><span>{{ words['production_request_' ~ row.status] }}</span></li>{% endfor %}</ul>
+{% else %}<p>{{ words.production_empty }}</p>{% endif %}
+{% if next_before or request.query_params.get('before') %}<nav class="pagination" aria-label="{{ words.production_privacy }}">{% if next_before %}<a class="button button-secondary" href="?before={{ next_before }}{% if privacy_filter is defined %}&amp;status={{ privacy_filter }}{% endif %}">{{ words.production_older }}</a>{% endif %}<a href="{{ '/admin/privacy?status=' ~ privacy_filter if privacy_filter is defined else '/dashboard/privacy' }}">{{ words.production_latest }}</a></nav>{% endif %}

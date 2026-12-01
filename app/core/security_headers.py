@@ -70,6 +70,12 @@ SENSITIVE_PATHS = (
     "/dashboard",
     "/settings",
     "/admin",
+    "/messages",
+    "/notifications",
+    "/communication",
+    "/collaboration",
+    "/media/",
+    "/release-assets/",
 )
 
 SAME_ORIGIN_PATHS = (
@@ -239,13 +245,17 @@ def apply_security_headers(
         if path.startswith(TOKEN_PATHS):
             headers["Referrer-Policy"] = "no-referrer"
             headers["Cache-Control"] = "no-store"
+            headers["X-Robots-Tag"] = "noindex, nofollow"
 
         elif path.startswith(SAME_ORIGIN_PATHS):
             headers["Referrer-Policy"] = "same-origin"
             headers["Cache-Control"] = "no-store"
+            headers["X-Robots-Tag"] = "noindex, nofollow"
 
         elif path.startswith(SENSITIVE_PATHS):
-            headers["Cache-Control"] = "no-store"
+            if "no-store" not in headers.get("Cache-Control", ""):
+                headers["Cache-Control"] = "no-store"
+            headers["X-Robots-Tag"] = "noindex, nofollow"
 
         elif path in DOCS_PATHS or path == "/openapi.json":
             headers["Cache-Control"] = "no-store"

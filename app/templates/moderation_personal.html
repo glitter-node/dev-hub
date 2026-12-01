@@ -1,0 +1,10 @@
+{% extends 'layout.html' %}
+{% from 'components.html' import utc_time with context %}
+{% block content %}
+<header class="page-header"><h1>{{ words.moderation_personal }}</h1><p>{{ words.moderation_personal_info }}</p></header>
+{% include 'dashboard_nav.html' %}
+{% if request.query_params.get('notice') == 'report_submitted' %}<p class="alert" role="status">{{ words.communication_report_submitted }}</p>{% endif %}
+<section class="card"><h2>{{ words.moderation_my_reports }}</h2><ul class="management-list">{% for report in reports %}<li>#{{ report.id }} · {{ words.get('communication_target_' ~ report.target_type) }} · {{ words.get('communication_' ~ report.status, report.status) }} · {{ utc_time(report.created_at) }}</li>{% else %}<li>{{ words.communication_no_reports }}</li>{% endfor %}</ul></section>
+<section class="card"><h2>{{ words.moderation_my_actions }}</h2><ul class="management-list">{% for item in actions %}<li><strong>{{ words.get('moderation_' ~ item.action, item.action) }}</strong> · {{ words.get('communication_target_' ~ item.target_type, item.target_type) }} #{{ item.target_id }} · {{ utc_time(item.created_at) }}<p class="preserve-lines">{{ item.reason }}</p></li>{% else %}<li>{{ words.no_results }}</li>{% endfor %}</ul></section>
+<nav class="card-actions" aria-label="{{ words.moderation_personal }}">{% if page > 1 %}<a href="?page={{ page-1 }}">{{ words.communication_previous }}</a>{% endif %}<span>{{ page }}</span>{% if more %}<a href="?page={{ page+1 }}">{{ words.communication_next }}</a>{% endif %}</nav>
+{% endblock %}

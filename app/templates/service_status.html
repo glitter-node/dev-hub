@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="{{ locale }}" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{{ words.production_status }} · {{ settings.app_name }}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <main class="container production-status" id="main-content">
+    <section class="card">
+      <p>Glitter DevHub</p>
+      <h1>{{ words['production_state_' ~ service_state] }}</h1>
+      <p>{{ words['production_detail_' ~ service_state] }}</p>
+      {% if service_notice %}<h2>{{ words.production_notice }}</h2><p class="preserve-lines">{{ service_notice[locale] }}</p>{% endif %}
+      <p><a href="/">{{ words.home }}</a> · <a href="/status">{{ words.production_status }}</a></p>
+      <nav aria-label="{{ words.language }}" class="card-actions">{% for code, label in [('ko','한국어'),('en','English'),('ja','日本語'),('zh-CN','简体中文')] %}<a href="/status?lang={{ code }}" lang="{{ code }}"{% if locale == code %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+      <p>For Everyone Who Develops.</p>
+    </section>
+  </main>
+</body>
+</html>

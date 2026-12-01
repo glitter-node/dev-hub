@@ -1,1 +1,18 @@
-{"communication_notifications":"알림","communication_no_notifications":"아직 알림이 없습니다.","communication_read":"읽음","communication_mark_all_read":"모두 읽음 처리","communication_event_project_comment":"프로젝트 댓글","communication_event_release_comment":"릴리스 댓글","communication_event_comment_reply":"댓글 답글","communication_event_release_reply":"릴리스 댓글 답글","communication_event_discussion":"새 토론","communication_event_discussion_reply":"토론 답변","communication_event_follow":"새 팔로워","communication_event_message":"새 메시지","communication_event_release":"새 릴리스"}
+{
+  "communication_notifications": "알림",
+  "communication_no_notifications": "아직 알림이 없습니다.",
+  "communication_read": "읽음",
+  "communication_mark_all_read": "모두 읽음 처리",
+  "communication_event_project_comment": "프로젝트 댓글",
+  "communication_event_release_comment": "릴리스 댓글",
+  "communication_event_comment_reply": "댓글 답글",
+  "communication_event_release_reply": "릴리스 댓글 답글",
+  "communication_event_discussion": "새 토론",
+  "communication_event_discussion_reply": "토론 답변",
+  "communication_event_follow": "새 팔로워",
+  "communication_event_message": "새 메시지",
+  "communication_event_release": "새 릴리스",
+  "communication_event_organization_invite": "조직 초대",
+  "communication_event_project_invite": "프로젝트 공동 작업 초대",
+  "communication_event_ownership_invite": "프로젝트 소유권 이전 요청"
+}

@@ -1,0 +1,6 @@
+{% extends 'layout.html' %}
+{% block content %}
+<header class="page-header"><h1>{{ words.beta_feedback }}</h1>{% include 'dashboard_nav.html' %}</header>
+<section class="card"><p>{{ words.beta_feedback_privacy }}</p>{% if settings.beta_feedback_enabled %}<p>{{ words.beta_feedback_warning }}</p><form method="post" action="/dashboard/feedback"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>{{ words.beta_category }}<select name="category" required>{% for category in categories %}<option value="{{ category }}">{{ words.get('beta_' ~ category) }}</option>{% endfor %}</select></label><label>{{ words.beta_subject }}<input name="title" required maxlength="150"></label><label>{{ words.beta_message }}<textarea name="body" required maxlength="4000" rows="6"></textarea></label><button class="button button-primary">{{ words.submit }}</button></form>{% else %}<p>{{ words.beta_intake_closed }}</p>{% endif %}</section>
+<section class="card"><h2>{{ words.beta_my_feedback }}</h2>{% include 'beta_feedback_rows.html' %}</section>
+{% endblock %}

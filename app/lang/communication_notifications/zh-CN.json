@@ -1,1 +1,18 @@
-{"communication_notifications":"通知","communication_no_notifications":"暂无通知。","communication_read":"已读","communication_mark_all_read":"全部标为已读","communication_event_project_comment":"项目评论","communication_event_release_comment":"版本评论","communication_event_comment_reply":"评论回复","communication_event_release_reply":"版本评论回复","communication_event_discussion":"新讨论","communication_event_discussion_reply":"讨论回复","communication_event_follow":"新关注者","communication_event_message":"新消息","communication_event_release":"新版本"}
+{
+  "communication_notifications": "通知",
+  "communication_no_notifications": "暂无通知。",
+  "communication_read": "已读",
+  "communication_mark_all_read": "全部标为已读",
+  "communication_event_project_comment": "项目评论",
+  "communication_event_release_comment": "版本评论",
+  "communication_event_comment_reply": "评论回复",
+  "communication_event_release_reply": "版本评论回复",
+  "communication_event_discussion": "新讨论",
+  "communication_event_discussion_reply": "讨论回复",
+  "communication_event_follow": "新关注者",
+  "communication_event_message": "新消息",
+  "communication_event_release": "新版本",
+  "communication_event_organization_invite": "组织邀请",
+  "communication_event_project_invite": "项目协作邀请",
+  "communication_event_ownership_invite": "项目所有权转移请求"
+}

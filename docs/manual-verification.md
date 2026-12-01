@@ -1,8 +1,8 @@
 # Manual browser verification
 
-The [v0.5.0 Communication checklist](v0.5.0-manual-browser-validation.md) is prepared for administrator use after implementation and migration. Its checks remain Pending Manual Validation.
+The v0.6.0 operator record reports `0011_collaboration_finalize` applied, application startup passed and 14/14 v0.6.0 browser validation cases passed. See the [v0.6.0 checklist](v0.6.0-manual-browser-validation.md). Historical v0.5.0 checklist entries remain labeled according to their original recorded scope.
 
-REG-001: the administrator reported that the homepage recovered and displayed normally in a real browser. Record this as **Manual Validation Passed** for that homepage recheck only. No broader v0.5.0 browser or database validation is inferred. The new Communication project policy columns are deferred in the ORM so ordinary project queries do not read them while Communication is disabled; a later administrator recheck is still required after deployment of these source changes.
+REG-001 is a historical v0.5.0 homepage recheck and remains limited to that recorded scope. The v0.6.0 checklist records the later operator-reported 14/14 browser result, including the applicable regression and Communication checks. Do not infer additional historical v0.5.0 results beyond the operator's recorded v0.6.0 scope.
 
 DB-001: **Open**. The operator browser check returned HTTP 500 for `GET /communication/unread` because the applied `0008_communication` schema did not contain `project_comments.hidden`, while `notification_visible_filter()` correctly applied the current hidden-content policy. The source does not remove the filter. The administrator now reports `0009_communication_schema_sync` as applied. Repeat the read-only schema inspection and Communication browser checks; close DB-001 only after the administrator confirms the response is no longer 500.
 
@@ -135,3 +135,20 @@ With two active accounts and one public developer, verify follow, repeated follo
 For the UI stabilization pass, verify the home page shows only public latest and popular projects and public active developer profiles, with empty states when those lists are empty. Verify both home CTAs and section links. Verify Discover remains active with a query string, its scope label reads correctly in each locale, and project and developer result headers keep their counts and independent view-all links. On `/projects` and `/developers`, verify the search fields expand on wide screens, technology filters start collapsed and reopen when selections exist, selected counts are visible, and the page-size label is distinct from pagination. Verify dashboard social navigation icons and active states on all five sections, with the page title above the navigation. Repeat at 320, 360, 375, 390 and 414 pixels and check that no horizontal page overflow appears.
 
 Before announcing v0.3.0, verify the deployed external `APP_VERSION` is `0.3.0` and the footer and FastAPI metadata agree. On each of the three administrator social tabs, verify the translated table headers with both empty and populated data, the permission-dependent remove column, search reset, pagination, and audit entries after removal. Verify the shared circular back-to-top control on public, member and administrator pages: it stays hidden near the top, appears after 200px of scrolling, returns to the top, and respects reduced motion. Check keyboard focus, touch behavior, Safe Area, all four languages, light/dark/system modes and several Hue values. Confirm deployment assets and translations are refreshed by the normal operator-controlled rollout.
+
+
+## v0.7.0 Administration & Moderation
+
+The operator reports `0012_administration_moderation` applied, Application Startup Passed, `VAL-001` through `VAL-020` passed 20/20 and Regression Validation Passed. See [the v0.7.0 manual browser validation checklist](v0.7.0-manual-browser-validation.md). `APP_VERSION=0.7.0` application and restart success were not included in the supplied confirmation and remain unconfirmed.
+
+## v0.8.0 Security & Performance
+
+The operator reports `0013_security_performance` applied, Application Startup Passed, `VAL-001` through `VAL-024` passed 24/24, `OPS-001` through `OPS-005` passed 5/5, Total Validation 29/29 Passed, and Security, Performance, Backup & Recovery and Regression Validation Passed. See [the v0.8.0 manual browser validation checklist](v0.8.0-manual-browser-validation.md). `APP_VERSION=0.8.0` application and restart success were not included in the supplied confirmation and remain unconfirmed.
+
+## v0.9.0 Public Beta
+
+The operator reports `0014_public_beta` applied, Application Startup Passed, `VAL-001` through `VAL-022` passed 22/22, `OPS-001` through `OPS-005` passed 5/5, Total Validation 27/27 Passed, and policy publication/integrity, registration/email, privacy/access, backup/recovery and regression validation passed. See [the v0.9.0 Public Beta checklist](v0.9.0-manual-browser-validation.md). `PUBLIC_BETA_ENABLED=true` and `BETA_FEEDBACK_ENABLED=true` are reported enabled; `POLICIES_READY`, `REGISTRATION_ENABLED`, `APP_VERSION=0.9.0` application and restart success were not included in the supplied confirmation.
+
+## v1.0.0 Production
+
+Use [the Production browser and operational checklist](v1.0.0-manual-browser-validation.md). Begin all cases as Pending Manual Validation. Apply revision `0015_production` with a verified backup before enabling production. Test maintenance in isolation, privacy ownership and staff grants, policy fingerprint and registration gates, retention preview, backup manifest and isolated recovery; confirm public launch separately.

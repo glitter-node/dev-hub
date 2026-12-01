@@ -1,1 +1,18 @@
-{"communication_notifications":"Notifications","communication_no_notifications":"No notifications yet.","communication_read":"Read","communication_mark_all_read":"Mark all as read","communication_event_project_comment":"Project comment","communication_event_release_comment":"Release comment","communication_event_comment_reply":"Reply to your comment","communication_event_release_reply":"Reply to your release comment","communication_event_discussion":"New discussion","communication_event_discussion_reply":"Discussion reply","communication_event_follow":"New follower","communication_event_message":"New message","communication_event_release":"New release"}
+{
+  "communication_notifications": "Notifications",
+  "communication_no_notifications": "No notifications yet.",
+  "communication_read": "Read",
+  "communication_mark_all_read": "Mark all as read",
+  "communication_event_project_comment": "Project comment",
+  "communication_event_release_comment": "Release comment",
+  "communication_event_comment_reply": "Reply to your comment",
+  "communication_event_release_reply": "Reply to your release comment",
+  "communication_event_discussion": "New discussion",
+  "communication_event_discussion_reply": "Discussion reply",
+  "communication_event_follow": "New follower",
+  "communication_event_message": "New message",
+  "communication_event_release": "New release",
+  "communication_event_organization_invite": "Organization invitation",
+  "communication_event_project_invite": "Project collaboration invitation",
+  "communication_event_ownership_invite": "Project ownership transfer request"
+}

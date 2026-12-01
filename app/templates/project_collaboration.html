@@ -1,0 +1,77 @@
+{% extends "layout.html" %}
+{% block content %}
+<header class="page-header">
+  <h1>{{ project.name }} · {{ words.collab_collaborations }}</h1><p>{{ project.summary }}</p>
+  <p>{{ words.collab_ownership }}: {% if organization_owned %}{{ project_organization.name if project_organization else words.collab_organization_owned }}{% else %}{{ words.collab_personal_ownership }}{% endif %}</p>
+  <div class="card-actions">
+    <a class="button button-secondary" href="/projects/{{ owner_username }}/{{ project.slug }}">{{ words.collab_projects }}</a>
+    {% if owner %}<a class="button button-secondary" href="/dashboard/projects/{{ project.id }}">{{ words.management }}</a>{% endif %}
+    {% if can_edit %}<a class="button button-secondary" href="/dashboard/projects/{{ project.id }}/edit">{{ words.collab_edit }}</a>{% endif %}
+    {% if can_release %}<a class="button button-secondary" href="/dashboard/projects/{{ project.id }}/releases">{{ words.releases }}</a>{% endif %}
+  </div>
+</header>
+<section class="card collab-section">
+  <h2>{{ words.collab_members }}</h2>
+  {% for entry, username in collaborators %}
+  <p>@{{ username }} · {{ words.get('collab_' ~ entry.role) }} · {{ words.get('collab_' ~ ('accepted' if entry.accepted else 'pending')) }}</p>
+  {% else %}<p>{{ words.collab_empty }}</p>{% endfor %}
+  <nav class="card-actions" aria-label="{{ words.pagination }}">{% if page > 1 %}<a href="?page={{ page-1 }}">{{ words.collab_previous }}</a>{% endif %}{% if more %}<a href="?page={{ page+1 }}">{{ words.collab_next }}</a>{% endif %}</nav>
+</section>
+{% if owner %}
+<section class="card collab-section">
+  <h2>{{ words.collab_manage_collaborators }}</h2>
+  {% for action in ('invite','set_role','remove') %}
+  <form class="collab-form" method="post" action="/collaboration/projects/{{ project.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ action }}">
+    <label>{{ words.collab_username }}<input name="username" required maxlength="40"></label>
+    {% if action != 'remove' %}<label>{{ words.collab_role }}<select name="role">{% for role in ('contributor','editor','release_manager') %}<option value="{{ role }}">{{ words.get('collab_' ~ role) }}</option>{% endfor %}</select></label>{% endif %}
+    <button class="button button-secondary" type="submit">{{ words.get('collab_' ~ action) }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% if owned_link %}
+<section class="card collab-section">
+  <h2>{{ words.collab_team_grants }}</h2><p>{{ words.collab_team_grant_help }}</p>
+  {% for grant, name in grants %}
+  <article class="card"><p>{{ name }} · {{ words.get('collab_' ~ grant.role) }}</p>
+    <form method="post" action="/collaboration/projects/{{ project.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="team_revoke"><input type="hidden" name="team_id" value="{{ grant.team_id }}">
+      <button class="button button-secondary" type="submit">{{ words.collab_team_revoke }}</button>
+    </form>
+  </article>
+  {% else %}<p>{{ words.collab_empty }}</p>{% endfor %}
+  {% if teams_for_grants %}
+  <form class="collab-form" method="post" action="/collaboration/projects/{{ project.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="team_grant">
+    <label>{{ words.collab_teams }}<select name="team_id" required>{% for team in teams_for_grants %}<option value="{{ team.id }}">{{ team.name }}</option>{% endfor %}</select></label>
+    <label>{{ words.collab_role }}<select name="role">{% for role in ('contributor','editor','release_manager') %}<option value="{{ role }}">{{ words.get('collab_' ~ role) }}</option>{% endfor %}</select></label>
+    <button class="button button-secondary" type="submit">{{ words.collab_team_grant }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% if can_transfer %}
+<section class="card collab-section">
+  <h2>{{ words.collab_ownership_transfers }}</h2><p>{{ words.collab_transfer_help }}</p>
+  {% if transfer %}
+  <p>{{ words.collab_pending }}</p>
+  <form class="collab-form" method="post" action="/collaboration/projects/{{ project.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="cancel_transfer">
+    <button class="button button-secondary" type="submit">{{ words.collab_cancel_transfer }}</button>
+  </form>
+  {% else %}
+  <form class="collab-form" method="post" action="/collaboration/projects/{{ project.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="request_transfer">
+    <label>{{ words.collab_transfer_destination }}<select name="organization_id" required>
+      <option value="personal">{{ words.collab_personal_ownership }}</option>
+      {% for org in transfer_organizations %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}
+    </select></label>
+    <label>{{ words.collab_personal_recipient }}<input name="recipient_username" maxlength="40" autocomplete="off"></label>
+    <button class="button button-secondary" type="submit">{{ words.collab_request_transfer }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if can_leave %}<section class="card collab-section"><form method="post" action="/collaboration/projects/{{ project.id }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="leave"><button class="button button-secondary" type="submit">{{ words.collab_leave }}</button></form></section>{% endif %}
+{% endblock %}

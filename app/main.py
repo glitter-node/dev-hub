@@ -3,8 +3,8 @@ import html as html_lib
 import logging
 import threading
 import asyncio
+import anyio
 from xml.etree import ElementTree
-from urllib.parse import urlsplit
 
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -26,6 +26,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import selectinload, sessionmaker
 from sqlalchemy import func, select
+from sqlalchemy.exc import TimeoutError as DatabasePoolTimeout
 from sqlalchemy.sql.functions import count
 
 import _conf_ as const
@@ -36,6 +37,8 @@ from app.modules.communication_discussions import setup as communication_discuss
 from app.modules.communication_comments import setup as communication_comments_router
 from app.modules.communication_messages import setup as communication_messages_router
 from app.modules.communication_notifications import setup as communication_notifications_router
+from app.modules.collaboration import setup as collaboration_router
+from app.modules.moderation import setup as moderation_router
 from app.modules.communication_controls import setup as communication_controls_router
 from app.core.request_guard import (
     _refresh_blocks,
@@ -46,11 +49,18 @@ from app.core.request_guard import (
     restrict_shared_resources,
 )
 from app.core.database import make_engine, check_database
+from app.core.http_limits import RequestLimitsMiddleware
+from app.core.observability import MetricsMiddleware, RequestMetrics
+from app.modules.security_operations import setup as security_operations_router
+from app.modules.public_beta import setup as public_beta_router
+from app.modules.production import setup as production_router
+from app.core.production import load_notice, production_checks, schema_revision_matches, maintenance_response, AccessQueryRedaction
 from app.core.security_headers import SecurityHeadersMiddleware, apply_security_headers, docs_csp
 from app.core.theme import parse_theme_hue
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render, LANGUAGES
+from app.core.collaboration import public_filter
 from app.core.models import Category, DeveloperProfile, Project, ProjectLike, Technology, User
-from app.core.security import require_csrf
+from app.core.security import require_csrf, local_redirect
 from app.modules.auth import setup as auth_router
 from app.modules.accounts import setup as accounts_router
 from app.modules.developer_projects import setup as developer_projects_router, technology_map
@@ -60,6 +70,14 @@ from app.modules.discovery_social import setup as discovery_social_router
 ROOT = Path(__file__).resolve().parent
 
 logger = logging.getLogger(__name__)
+
+class RevalidatingStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        max_age = 0 if path.endswith((".css", ".js", ".mjs")) else 300
+        response.headers["Cache-Control"] = f"public, max-age={max_age}, must-revalidate" if response.status_code in (200, 206, 304) else "no-store"
+        return response
+
 
 class SharedFaviconFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -106,6 +124,9 @@ def create_app(settings=None):
         stop_event = threading.Event()
         watcher = None
         engine = None
+        access_logger = logging.getLogger("uvicorn.access")
+        access_filter = AccessQueryRedaction()
+        access_logger.addFilter(access_filter)
 
         try:
             try:
@@ -123,7 +144,18 @@ def create_app(settings=None):
 
             engine = make_engine(settings)
             application.state.engine = engine
+            application.state.media_encode_limiter = anyio.CapacityLimiter(2)
             factory.configure(bind=engine)
+            application.state.service_notice = load_notice(settings.service_notice_file)
+            if settings.production_enabled and not settings.maintenance_mode:
+                try:
+                    checks = await asyncio.to_thread(production_checks, settings, engine)
+                except Exception as exc:
+                    logger.error("Production startup checks unavailable: %s", type(exc).__name__)
+                    raise RuntimeError("Production startup checks unavailable") from None
+                if not all(checks.values()):
+                    logger.error("Production startup checks failed: %s", ", ".join(key for key, value in checks.items() if not value))
+                    raise RuntimeError("Production startup checks failed")
 
             if isinstance(const.BLOCK_IP, (str, os.PathLike)):
                 watcher = threading.Thread(
@@ -140,6 +172,7 @@ def create_app(settings=None):
             yield
 
         finally:
+            access_logger.removeFilter(access_filter)
             stop_event.set()
 
             try:
@@ -168,11 +201,8 @@ def create_app(settings=None):
     )
 
     app.state.settings = settings
-
-    app.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=settings.allowed_hosts,
-    )
+    app.state.request_metrics = RequestMetrics()
+    app.state.service_notice = None
 
     if settings.cors_enabled:
         app.add_middleware(
@@ -193,7 +223,7 @@ def create_app(settings=None):
 
     app.mount(
         "/static",
-        StaticFiles(directory=ROOT / "static"),
+        RevalidatingStaticFiles(directory=ROOT / "static"),
         name="static",
     )
 
@@ -212,7 +242,12 @@ def create_app(settings=None):
     app.include_router(communication_comments_router(templates, settings, factory))
     app.include_router(communication_messages_router(templates, settings, factory))
     app.include_router(communication_notifications_router(templates, settings, factory))
+    app.include_router(collaboration_router(templates, settings, factory))
     app.include_router(communication_controls_router(templates, settings, factory))
+    app.include_router(moderation_router(templates, settings, factory))
+    app.include_router(security_operations_router(templates, settings, factory))
+    app.include_router(public_beta_router(templates, settings, factory))
+    app.include_router(production_router(templates, settings, factory))
 
     @app.get("/about", include_in_schema=False)
     def about(request: Request):
@@ -299,21 +334,18 @@ def create_app(settings=None):
 
     @app.middleware("http")
     async def maintenance(request, call_next):
-        if (
-            settings.maintenance_mode
-            and request.url.path not in ("/healthz", "/readyz")
-        ):
-            return PlainTextResponse(
-                "Service unavailable",
-                status_code=503,
-                headers={"Cache-Control": "no-store"},
-            )
-
+        if settings.maintenance_mode and request.url.path not in ("/healthz", "/readyz", "/status", "/static/css/app.css"):
+            return maintenance_response(request, settings, templates)
         return await call_next(request)
 
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
+    app.add_middleware(RequestLimitsMiddleware, settings=settings)
     app.middleware("http")(restrict_shared_resources)
     app.middleware("http")(deny_sensitive_paths)
     app.middleware("http")(validate_client_ip)
+
+    if settings.security_metrics_enabled:
+        app.add_middleware(MetricsMiddleware, metrics=app.state.request_metrics)
 
     app.add_middleware(
         SecurityHeadersMiddleware,
@@ -323,12 +355,12 @@ def create_app(settings=None):
     @app.get("/", include_in_schema=False)
     def home(request: Request):
         with factory() as db:
-            latest_query = select(Project).join(User, User.id == Project.owner_id).where(Project.visibility == "public", User.status == "active")
+            latest_query = select(Project).join(User, User.id == Project.owner_id).where(public_filter())
             latest_projects = db.scalars(latest_query.options(selectinload(Project.owner).selectinload(User.profile), selectinload(Project.category)).order_by(Project.published_at.desc(), Project.id.desc()).limit(6)).all()
             popular_counts = select(ProjectLike.project_id.label("project_id"), count(ProjectLike.id).label("like_count")).join(User, User.id == ProjectLike.user_id).where(User.status == "active").group_by(ProjectLike.project_id).subquery()
-            popular_query = select(Project).join(User, User.id == Project.owner_id).outerjoin(popular_counts, popular_counts.c.project_id == Project.id).where(Project.visibility == "public", User.status == "active").order_by(func.coalesce(popular_counts.c.like_count, 0).desc(), Project.id.desc())
+            popular_query = select(Project).join(User, User.id == Project.owner_id).outerjoin(popular_counts, popular_counts.c.project_id == Project.id).where(public_filter()).order_by(func.coalesce(popular_counts.c.like_count, 0).desc(), Project.id.desc())
             popular_projects = db.scalars(popular_query.options(selectinload(Project.owner).selectinload(User.profile), selectinload(Project.category)).limit(6)).all()
-            developers = db.scalars(select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", User.status == "active").options(selectinload(DeveloperProfile.user).selectinload(User.profile)).order_by(DeveloperProfile.updated_at.desc(), DeveloperProfile.user_id.desc()).limit(6)).all()
+            developers = db.scalars(select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False), User.status == "active").options(selectinload(DeveloperProfile.user).selectinload(User.profile)).order_by(DeveloperProfile.updated_at.desc(), DeveloperProfile.user_id.desc()).limit(6)).all()
             project_ids = list({item.id for item in latest_projects + popular_projects})
             return render(
                 templates,
@@ -359,17 +391,7 @@ def create_app(settings=None):
 
         await run_in_threadpool(persist_locale)
 
-        destination = str(form.get("next", "/"))
-        parsed = urlsplit(destination)
-
-        if (
-            parsed.scheme
-            or parsed.netloc
-            or not destination.startswith("/")
-            or destination.startswith("//")
-            or "\\" in destination
-        ):
-            destination = "/"
+        destination = local_redirect(form.get("next", "/"))
 
         response = RedirectResponse(
             destination,
@@ -429,17 +451,7 @@ def create_app(settings=None):
 
             await run_in_threadpool(persist_hue)
 
-            destination = str(form.get("next", "/"))
-            parsed = urlsplit(destination)
-
-            if (
-                parsed.scheme
-                or parsed.netloc
-                or not destination.startswith("/")
-                or destination.startswith("//")
-                or "\\" in destination
-            ):
-                destination = "/"
+            destination = local_redirect(form.get("next", "/"))
 
             response = RedirectResponse(
                 destination,
@@ -482,17 +494,7 @@ def create_app(settings=None):
 
         await run_in_threadpool(persist_theme)
 
-        destination = str(form.get("next", "/"))
-        parsed = urlsplit(destination)
-
-        if (
-            parsed.scheme
-            or parsed.netloc
-            or not destination.startswith("/")
-            or destination.startswith("//")
-            or "\\" in destination
-        ):
-            destination = "/"
+        destination = local_redirect(form.get("next", "/"))
 
         response = RedirectResponse(
             destination,
@@ -519,20 +521,27 @@ def create_app(settings=None):
 
     @app.get("/healthz")
     def health():
-        return {"status": "ok"}
+        return JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
 
     @app.get("/readyz")
     def ready(request: Request):
+        if settings.maintenance_mode:
+            return JSONResponse({"status": "maintenance"}, status_code=503, headers={"Cache-Control": "no-store", "Retry-After": str(settings.maintenance_retry_seconds)})
         try:
-            check_database(request.app.state.engine)
+            if settings.production_enabled:
+                if not schema_revision_matches(request.app.state.engine):
+                    raise RuntimeError("Database revision mismatch")
+            else:
+                check_database(request.app.state.engine)
 
         except Exception:
             return JSONResponse(
                 {"status": "unavailable"},
                 status_code=503,
+                headers={"Cache-Control": "no-store"},
             )
 
-        return {"status": "ready"}
+        return JSONResponse({"status": "ready"}, headers={"Cache-Control": "no-store"})
 
     @app.get("/favicon.ico", include_in_schema=False)
     async def favicon():
@@ -587,8 +596,8 @@ def create_app(settings=None):
     def content_sitemap_paths() -> list[str]:
         with factory() as db:
             paths = ["/developers", "/projects"]
-            paths += [f"/developers/{username}" for username in db.scalars(select(User.username).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(User.status == "active", DeveloperProfile.visibility == "public")).all()]
-            paths += [f"/projects/{username}/{slug}" for username, slug in db.execute(select(User.username, Project.slug).join(Project, Project.owner_id == User.id).where(User.status == "active", Project.visibility == "public")).all()]
+            paths += [f"/developers/{username}" for username in db.scalars(select(User.username).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(User.status == "active", DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False))).all()]
+            paths += [f"/projects/{username}/{slug}" for username, slug in db.execute(select(User.username, Project.slug).join(Project, Project.owner_id == User.id).where(public_filter())).all()]
             paths += [f"/categories/{slug}" for slug in db.scalars(select(Category.slug).where(Category.active.is_(True))).all()]
             paths += [f"/technologies/{slug}" for slug in db.scalars(select(Technology.slug).where(Technology.active.is_(True))).all()]
         return paths
@@ -627,7 +636,7 @@ def create_app(settings=None):
             root = ElementTree.Element(f"{prefix}urlset")
         for entry in list(root.findall(f"{prefix}url")):
             location = entry.findtext(f"{prefix}loc", default="")
-            if location.startswith(tuple(settings.base_url.rstrip("/") + prefix for prefix in ("/projects/", "/developers/", "/categories/", "/technologies/"))):
+            if location.startswith(tuple(settings.base_url.rstrip("/") + prefix for prefix in ("/projects/", "/developers/", "/categories/", "/technologies/", "/organizations/", "/collaboration/"))):
                 root.remove(entry)
         existing = {entry.text for entry in root.findall(f"{prefix}url/{prefix}loc")}
         for path in content_sitemap_paths():
@@ -669,13 +678,10 @@ def create_app(settings=None):
         elif path.startswith("/settings"):
             kind = "profile"
 
-        elif path.startswith("/admin/communication"):
+        elif path.startswith(("/admin", "/dashboard/moderation", "/dashboard/onboarding", "/dashboard/feedback", "/dashboard/privacy", "/beta", "/policies")):
             kind = "communication_error"
 
-        elif path.startswith("/admin"):
-            kind = "admin"
-
-        elif path.startswith(("/communication", "/messages", "/notifications")) or "/discussions" in path:
+        elif path.startswith(("/communication", "/messages", "/notifications", "/organizations", "/collaboration")) or "/discussions" in path:
             kind = "communication_error"
 
         retry_url = {
@@ -683,6 +689,8 @@ def create_app(settings=None):
             "/register": "/register",
             "/forgot-password": "/forgot-password",
             "/settings": "/settings",
+            "/dashboard/onboarding/accept": "/dashboard/onboarding",
+            "/dashboard/feedback": "/dashboard/feedback",
         }.get(path)
 
         with factory() as db:
@@ -717,9 +725,9 @@ def create_app(settings=None):
         path = request.url.path
 
         logger.info(
-            "404 from %s path=%r",
+            "404 from %s route=%s",
             client_ip,
-            path[:1024],
+            getattr(request.scope.get("route"), "path", "unmatched"),
         )
 
         if request.method not in {"GET", "HEAD"}:
@@ -738,8 +746,8 @@ def create_app(settings=None):
             or path == "/media"
             or path.startswith("/media/")
             or path in {"/developers", "/projects", "/categories", "/technologies"}
-            or path.startswith(("/developers/", "/projects/", "/categories/", "/technologies/"))
-            or path.startswith(("/mailer", "/scan"))
+            or path.startswith(("/developers/", "/projects/", "/categories/", "/technologies/", "/organizations/", "/collaboration/"))
+            or path.startswith(("/mailer", "/scan", "/admin", "/settings", "/dashboard", "/messages", "/notifications", "/communication", "/release-assets", "/login", "/register", "/verify-email", "/verify-new-email", "/reset-password", "/forgot-password", "/beta", "/policies"))
         ):
             return PlainTextResponse(
                 "Not Found",
@@ -752,12 +760,17 @@ def create_app(settings=None):
             status_code=303,
         )
 
+    @app.exception_handler(DatabasePoolTimeout)
+    async def pool_timeout_handler(request: Request, _exc):
+        logger.warning("Database pool wait timed out")
+        return PlainTextResponse("Service temporarily unavailable", status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "5"})
+
     @app.exception_handler(Exception)
     async def custom_500_handler(request: Request, exc: Exception):
-        logger.exception(
-            "Unhandled application error: %s path=%s",
+        logger.error(
+            "Unhandled application error: %s route=%s",
             type(exc).__name__,
-            request.url.path,
+            getattr(request.scope.get("route"), "path", "unmatched"),
         )
 
         accepts = request.headers.get("accept", "").lower()

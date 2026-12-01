@@ -1,1 +1,18 @@
-{"communication_notifications":"通知","communication_no_notifications":"通知はまだありません。","communication_read":"既読","communication_mark_all_read":"すべて既読にする","communication_event_project_comment":"プロジェクトへのコメント","communication_event_release_comment":"リリースへのコメント","communication_event_comment_reply":"コメントへの返信","communication_event_release_reply":"リリースコメントへの返信","communication_event_discussion":"新しいディスカッション","communication_event_discussion_reply":"ディスカッションへの返信","communication_event_follow":"新しいフォロワー","communication_event_message":"新しいメッセージ","communication_event_release":"新しいリリース"}
+{
+  "communication_notifications": "通知",
+  "communication_no_notifications": "通知はまだありません。",
+  "communication_read": "既読",
+  "communication_mark_all_read": "すべて既読にする",
+  "communication_event_project_comment": "プロジェクトへのコメント",
+  "communication_event_release_comment": "リリースへのコメント",
+  "communication_event_comment_reply": "コメントへの返信",
+  "communication_event_release_reply": "リリースコメントへの返信",
+  "communication_event_discussion": "新しいディスカッション",
+  "communication_event_discussion_reply": "ディスカッションへの返信",
+  "communication_event_follow": "新しいフォロワー",
+  "communication_event_message": "新しいメッセージ",
+  "communication_event_release": "新しいリリース",
+  "communication_event_organization_invite": "組織への招待",
+  "communication_event_project_invite": "プロジェクト共同作業への招待",
+  "communication_event_ownership_invite": "プロジェクト所有権移転の申請"
+}

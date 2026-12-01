@@ -58,6 +58,7 @@ class RolePermission(Base):
 
 class UserSession(Base):
     __tablename__ = "user_sessions"
+    __table_args__ = (Index("ix_sessions_user_active", "user_id", "revoked_at", "expires_at"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
@@ -68,6 +69,7 @@ class UserSession(Base):
 
 class EmailVerificationToken(Base):
     __tablename__ = "email_verification_tokens"
+    __table_args__ = (Index("ix_email_verify_expiry", "expires_at", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
@@ -76,6 +78,7 @@ class EmailVerificationToken(Base):
 
 class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
+    __table_args__ = (Index("ix_password_reset_expiry", "expires_at", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
@@ -84,6 +87,7 @@ class PasswordResetToken(Base):
 
 class EmailChangeToken(Base):
     __tablename__ = "email_change_tokens"
+    __table_args__ = (Index("ix_email_change_expiry", "expires_at", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     new_email: Mapped[str] = mapped_column(String(254))
@@ -103,13 +107,15 @@ class AuditLog(Base):
 
 class RateLimit(Base):
     __tablename__ = "rate_limits"
+    __table_args__ = (Index("ix_rate_limits_window_key", "window_start", "key_hash"),)
     key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime)
     count: Mapped[int] = mapped_column(Integer)
 
 class DeveloperProfile(Base):
     __tablename__ = "developer_profiles"
-    __table_args__ = (Index("ix_developer_profiles_visibility_updated", "visibility", "updated_at", "user_id"),)
+    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    __table_args__ = (Index("ix_developer_profiles_visibility_updated", "visibility", "updated_at", "user_id"), Index("ix_developers_public_moderation_date", "visibility", "moderation_restricted", "updated_at", "user_id"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     headline: Mapped[str] = mapped_column(String(160), default="")
     location: Mapped[str] = mapped_column(String(120), default="")
@@ -176,13 +182,16 @@ class MediaAsset(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (
         UniqueConstraint("owner_id", "slug", name="uq_projects_owner_slug"),
         Index("ix_projects_visibility_published", "visibility", "published_at", "id"),
+        Index("ix_projects_public_moderation_date", "visibility", "moderation_restricted", "published_at", "id"),
         Index("ix_projects_owner_updated", "owner_id", "updated_at", "id"),
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    personal_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_project_personal_owner"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     slug: Mapped[str] = mapped_column(String(100))
     summary: Mapped[str] = mapped_column(String(300))
@@ -328,6 +337,8 @@ class ReleaseFileCleanup(Base):
 
 class ProjectDiscussion(Base):
     __tablename__ = "project_discussions"
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_discussions_project_activity", "project_id", "last_activity_at", "id"), Index("ix_discussions_project_category_activity", "project_id", "category", "last_activity_at", "id"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -346,6 +357,8 @@ class ProjectDiscussion(Base):
 
 class DiscussionReply(Base):
     __tablename__ = "discussion_replies"
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_discussion_replies_thread", "discussion_id", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     discussion_id: Mapped[int] = mapped_column(ForeignKey("project_discussions.id", ondelete="CASCADE"))
@@ -359,6 +372,8 @@ class DiscussionReply(Base):
 
 class ProjectComment(Base):
     __tablename__ = "project_comments"
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_project_comments_thread", "project_id", "root_id", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -373,6 +388,8 @@ class ProjectComment(Base):
 
 class ReleaseComment(Base):
     __tablename__ = "release_comments"
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_release_comments_thread", "release_id", "root_id", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     release_id: Mapped[int] = mapped_column(ForeignKey("releases.id", ondelete="CASCADE"), index=True)
@@ -413,7 +430,7 @@ class DirectMessage(Base):
 
 class Notification(Base):
     __tablename__ = "notifications"
-    __table_args__ = (UniqueConstraint("recipient_id", "event_key", name="uq_notifications_event"), Index("ix_notifications_recipient_read", "recipient_id", "read_at", "id"))
+    __table_args__ = (UniqueConstraint("recipient_id", "event_key", name="uq_notifications_event"), Index("ix_notifications_recipient_read", "recipient_id", "read_at", "id"), Index("ix_notifications_recipient_id", "recipient_id", "id"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
@@ -436,7 +453,7 @@ class CommunicationPreference(Base):
     __table_args__ = (CheckConstraint("message_policy IN ('following', 'everyone', 'nobody')", name="ck_communication_message_policy"),)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     message_policy: Mapped[str] = mapped_column(String(20), default="following")
-    notification_flags: Mapped[int] = mapped_column(Integer, default=255)
+    notification_flags: Mapped[int] = mapped_column(Integer, default=2047)
 
 class UserBlock(Base):
     __tablename__ = "user_blocks"
@@ -447,7 +464,7 @@ class UserBlock(Base):
 
 class ContentReport(Base):
     __tablename__ = "content_reports"
-    __table_args__ = (UniqueConstraint("reporter_id", "target_type", "target_id", name="uq_content_reports_once"), Index("ix_content_reports_status", "status", "created_at", "id"), CheckConstraint("target_type IN ('discussion', 'discussion_reply', 'project_comment', 'release_comment', 'message')", name="ck_content_reports_target"), CheckConstraint("reason IN ('spam', 'harassment', 'abuse', 'inappropriate', 'privacy', 'other')", name="ck_content_reports_reason"))
+    __table_args__ = (UniqueConstraint("reporter_id", "target_type", "target_id", name="uq_content_reports_once"), Index("ix_content_reports_status", "status", "created_at", "id"), Index("ix_reports_reporter_id", "reporter_id", "id"), CheckConstraint("target_type IN ('discussion', 'discussion_reply', 'project_comment', 'release_comment', 'message', 'project', 'developer', 'organization', 'release')", name="ck_content_reports_target"), CheckConstraint("reason IN ('spam', 'harassment', 'abuse', 'inappropriate', 'privacy', 'other')", name="ck_content_reports_reason"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     target_type: Mapped[str] = mapped_column(String(30))
@@ -457,3 +474,157 @@ class ContentReport(Base):
     message_evidence: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="received")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    target_author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_report_target_author"), nullable=True)
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_report_reviewer"), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text)
+    visibility: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class OrganizationMember(Base):
+    __tablename__ = "organization_members"
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+
+
+class OrganizationInvite(Base):
+    __tablename__ = "organization_invites"
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    inviter_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_org_invite_inviter"), nullable=True)
+
+
+class OrganizationTeam(Base):
+    __tablename__ = "organization_teams"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+
+
+class OrganizationTeamMember(Base):
+    __tablename__ = "organization_team_members"
+    team_id: Mapped[int] = mapped_column(ForeignKey("organization_teams.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class OrganizationProject(Base):
+    __tablename__ = "organization_projects"
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    owned: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+
+class ProjectCollaborator(Base):
+    __tablename__ = "project_collaborators"
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+    inviter_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_project_collaborator_inviter"), nullable=True)
+
+
+class ProjectTeamGrant(Base):
+    __tablename__ = "project_team_grants"
+    __table_args__ = (CheckConstraint("role IN ('contributor', 'editor', 'release_manager')", name="ck_project_team_grant_role"),)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    team_id: Mapped[int] = mapped_column(ForeignKey("organization_teams.id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+
+
+class ProjectOwnershipTransfer(Base):
+    __tablename__ = "project_ownership_transfers"
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True)
+    source_org_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True)
+    target_org_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True)
+    requester_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+
+class ModerationAction(Base):
+    __tablename__ = "moderation_actions"
+    __table_args__ = (Index("ix_moderation_actions_subject", "subject_id", "id"), Index("ix_moderation_actions_report", "report_id", "id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    subject_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    report_id: Mapped[int | None] = mapped_column(ForeignKey("content_reports.id"), nullable=True)
+    target_type: Mapped[str] = mapped_column(String(30))
+    target_id: Mapped[int] = mapped_column(BigInteger)
+    action: Mapped[str] = mapped_column(String(30))
+    reason: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ModerationPolicy(Base):
+    __tablename__ = "moderation_policy"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_moderation_policy_single"), CheckConstraint("reports_per_hour BETWEEN 1 AND 10", name="ck_moderation_policy_limit"))
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    intake_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    reports_per_hour: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class BetaOnboarding(Base):
+    __tablename__ = "beta_onboarding"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    dismissed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+
+class BetaPolicyAcceptance(Base):
+    __tablename__ = "beta_policy_acceptances"
+    __table_args__ = (Index("ix_beta_acceptances_user_id", "user_id", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    terms_version: Mapped[str] = mapped_column(String(40))
+    privacy_version: Mapped[str] = mapped_column(String(40))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class BetaFeedback(Base):
+    __tablename__ = "beta_feedback"
+    __table_args__ = (Index("ix_beta_feedback_user_id", "user_id", "id"), Index("ix_beta_feedback_status_id", "status", "id"), CheckConstraint("status IN ('open', 'in_review', 'resolved', 'closed', 'withdrawn')", name="ck_beta_feedback_status"), CheckConstraint("category IN ('bug', 'idea', 'accessibility', 'other')", name="ck_beta_feedback_category"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    category: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(150))
+    body: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="open", server_default="open")
+    response: Mapped[str] = mapped_column(Text, default="")
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class PrivacyRequest(Base):
+    __tablename__ = "privacy_requests"
+    __table_args__ = (
+        Index("ix_privacy_requests_user_id", "user_id", "id"),
+        Index("ix_privacy_requests_status_id", "status", "id"),
+        Index("ix_privacy_requests_retention", "status", "updated_at"),
+        CheckConstraint("kind IN ('access', 'correction', 'deletion', 'other')", name="ck_privacy_request_kind"),
+        CheckConstraint("status IN ('open', 'in_review', 'closed', 'withdrawn')", name="ck_privacy_request_status"),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(20))
+    body: Mapped[str] = mapped_column(Text, default="")
+    response: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="open", server_default="open")
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    text_cleared_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

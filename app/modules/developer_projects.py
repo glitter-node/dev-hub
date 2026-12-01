@@ -1,9 +1,12 @@
+from app.core.collaboration import record_organization_activity, delegated, can_manage, is_owner, can_view_project, manager_filter, ownership, organization_role, public_filter, personal_project_filter, personal_owner_column
 import re
+import anyio
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import RedirectResponse
+from app.core.file_delivery import PrivateFileResponse
 from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -13,8 +16,8 @@ from starlette.datastructures import UploadFile
 from app.core.media import clean_retired_media, encode_image, media_path, open_media, read_image_upload, retire_media, used_bytes, write_media
 from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperLink, DeveloperProfile, DeveloperTechnology, MediaAsset, Project, ProjectBookmark, ProjectImage, ProjectLike, ProjectTechnology, SocialActivity, Technology, User, UserProfile, utcnow
 from app.modules.discovery_social import developer_search, follower_counts, like_pattern, page_values, project_like_counts, project_search, record_activity, search_term
-from app.core.security import require_csrf
-from app.core.models import ProjectComment, Release
+from app.core.security import require_csrf, limit_request
+from app.core.models import ProjectComment, Release, Organization, OrganizationMember, OrganizationProject
 from app.core.communication import message_allowed
 from app.core.releases import latest_releases, public_release_query
 from app.modules.release_management import cleanup_keys, remove_project_releases
@@ -77,9 +80,10 @@ def require_member(request, db, settings) -> User:
     return user
 
 
-def owned_project(db, project_id: int, user_id: int) -> Project:
-    project = db.scalar(project_query().where(Project.id == project_id, Project.owner_id == user_id))
-    if project is None:
+def owned_project(db, project_id: int, user_id: int, settings, lock=False) -> Project:
+    query = project_query().where(Project.id == project_id)
+    project = db.scalar(query.with_for_update() if lock else query)
+    if not can_manage(db, settings, project, user_id, lock):
         raise HTTPException(404, "not_found")
     return project
 
@@ -134,7 +138,7 @@ def setup(templates, settings, factory):
         return response
 
     def public_projects(request, db, base_query=None, heading=None):
-        query = base_query if base_query is not None else project_query(False).join(User, Project.owner_id == User.id).where(Project.visibility == "public", User.status == "active")
+        query = base_query if base_query is not None else project_query(False).join(User, Project.owner_id == User.id).where(public_filter())
         term = search_term(request)
         category_slug = request.query_params.get("category", "")
         technology_slugs = [value for value in request.query_params.getlist("technology") if value]
@@ -177,7 +181,7 @@ def setup(templates, settings, factory):
     @router.get("/developers")
     def developers(request: Request):
         with factory() as db:
-            query = select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", User.status == "active")
+            query = select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False), User.status == "active")
             name = search_term(request)
             technologies = [value for value in request.query_params.getlist("technology") if value]
             if len(technologies) > 50 or any(len(value) > 100 for value in technologies):
@@ -207,28 +211,28 @@ def setup(templates, settings, factory):
                 order = (DeveloperProfile.created_at.desc(), DeveloperProfile.user_id.desc())
             profiles = db.scalars(query.options(selectinload(DeveloperProfile.user).selectinload(User.profile), selectinload(DeveloperProfile.avatar_media)).order_by(*order).limit(size).offset((page - 1) * size)).all()
             ids = [profile.user_id for profile in profiles]
-            counts = dict(db.execute(select(Project.owner_id, func.count(Project.id)).where(Project.owner_id.in_(ids), Project.visibility == "public").group_by(Project.owner_id)).all()) if ids else {}
+            counts = dict(db.execute(select(personal_owner_column(), func.count(Project.id)).where(personal_owner_column().in_(ids), public_filter(), ~select(OrganizationProject.project_id).where(OrganizationProject.project_id==Project.id,OrganizationProject.owned.is_(True)).correlate(Project).exists()).group_by(personal_owner_column())).all()) if ids else {}
             tech_map = {user_id: [] for user_id in ids}
             if ids:
                 for user_id, tech in db.execute(select(DeveloperTechnology.user_id, Technology).join(Technology).where(DeveloperTechnology.user_id.in_(ids)).order_by(Technology.sort_order, Technology.id)).all():
                     tech_map[user_id].append(tech)
-            follow_counts = dict(db.execute(select(DeveloperFollow.following_id, func.count(DeveloperFollow.id)).join(User, User.id == DeveloperFollow.follower_id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(DeveloperFollow.following_id.in_(ids), User.status == "active", DeveloperProfile.visibility == "public").group_by(DeveloperFollow.following_id)).all()) if ids else {}
+            follow_counts = dict(db.execute(select(DeveloperFollow.following_id, func.count(DeveloperFollow.id)).join(User, User.id == DeveloperFollow.follower_id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(DeveloperFollow.following_id.in_(ids), User.status == "active", DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False)).group_by(DeveloperFollow.following_id)).all()) if ids else {}
             return render_page(request, db, "developer_list.html", {"profiles": profiles, "counts": counts, "follow_counts": follow_counts, "developer_technologies": tech_map, "technologies": db.scalars(select(Technology).where(Technology.active.is_(True)).order_by(Technology.sort_order, Technology.id)).all(), "selected_technologies": technologies, "sort": sort, "term": name, "page": page, "page_size": size, "total": total, "page_title": CATALOG[locale_for(request, settings, current_user(request, db, settings)[0])]["developer_directory"]})
 
     @router.get("/developers/{username}")
     def developer_detail(request: Request, username: str):
         with factory() as db:
-            profile = db.scalar(select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).options(selectinload(DeveloperProfile.user).selectinload(User.profile), selectinload(DeveloperProfile.avatar_media)).where(User.username == username, User.status == "active", DeveloperProfile.visibility == "public"))
+            profile = db.scalar(select(DeveloperProfile).join(User, User.id == DeveloperProfile.user_id).options(selectinload(DeveloperProfile.user).selectinload(User.profile), selectinload(DeveloperProfile.avatar_media)).where(User.username == username, User.status == "active", DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False)))
             if profile is None:
                 raise HTTPException(404, "not_found")
-            projects = project_query().where(Project.owner_id == profile.user_id, Project.visibility == "public")
-            count = db.scalar(select(func.count(Project.id)).where(Project.owner_id == profile.user_id, Project.visibility == "public")) or 0
+            projects = project_query().where(personal_project_filter(profile.user_id), public_filter())
+            count = db.scalar(select(func.count(Project.id)).where(personal_project_filter(profile.user_id), public_filter())) or 0
             page, size = page_values(request)
             items = db.scalars(projects.order_by(Project.published_at.desc(), Project.id.desc()).limit(size).offset((page - 1) * size)).all()
             links = [link for link in db.scalars(select(DeveloperLink).where(DeveloperLink.user_id == profile.user_id).order_by(DeveloperLink.sort_order, DeveloperLink.id)).all() if safe_url(link.url)]
             techs = db.scalars(select(Technology).join(DeveloperTechnology).where(DeveloperTechnology.user_id == profile.user_id).order_by(Technology.name)).all()
             viewer, _ = current_user(request, db, settings)
-            public_follower = select(User.id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(User.status == "active", DeveloperProfile.visibility == "public")
+            public_follower = select(User.id).join(DeveloperProfile, DeveloperProfile.user_id == User.id).where(User.status == "active", DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False))
             followers = db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.following_id == profile.user_id, DeveloperFollow.follower_id.in_(public_follower))) or 0
             following = db.scalar(select(func.count(DeveloperFollow.id)).where(DeveloperFollow.follower_id == profile.user_id, DeveloperFollow.following_id.in_(public_follower))) or 0
             is_following = bool(viewer and db.scalar(select(DeveloperFollow.id).where(DeveloperFollow.follower_id == viewer.id, DeveloperFollow.following_id == profile.user_id)))
@@ -243,17 +247,18 @@ def setup(templates, settings, factory):
     @router.get("/projects/{username}/{slug}")
     def project_detail(request: Request, username: str, slug: str):
         with factory() as db:
-            project = db.scalar(project_query().join(User, User.id == Project.owner_id).where(User.username == username, User.status == "active", Project.slug == slug, Project.visibility == "public"))
-            if project is None:
+            project = db.scalar(project_query().join(User, User.id == Project.owner_id).where(User.username == username, Project.slug == slug))
+            viewer, _ = current_user(request, db, settings)
+            if not can_view_project(db, settings, project, getattr(viewer, "id", None)) or project.visibility != "public" and not settings.collaboration_enabled:
                 raise HTTPException(404, "not_found")
             images = db.scalars(select(ProjectImage).options(selectinload(ProjectImage.media)).where(ProjectImage.project_id == project.id).order_by(ProjectImage.sort_order, ProjectImage.id)).all()
             techs = db.scalars(select(Technology).join(ProjectTechnology).where(ProjectTechnology.project_id == project.id).order_by(Technology.name)).all()
-            owner_profile_public = db.scalar(select(DeveloperProfile.visibility).where(DeveloperProfile.user_id == project.owner_id)) == "public"
+            owner_profile_public = db.scalar(select(DeveloperProfile.user_id).where(DeveloperProfile.user_id == project.owner_id, DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False))) is not None
             viewer, _ = current_user(request, db, settings)
             likes = db.scalar(select(func.count(ProjectLike.id)).join(User, User.id == ProjectLike.user_id).where(ProjectLike.project_id == project.id, User.status == "active")) or 0
             liked = bool(viewer and db.scalar(select(ProjectLike.id).where(ProjectLike.user_id == viewer.id, ProjectLike.project_id == project.id)))
             bookmarked = bool(viewer and db.scalar(select(ProjectBookmark.id).where(ProjectBookmark.user_id == viewer.id, ProjectBookmark.project_id == project.id)))
-            stable, prerelease = latest_releases(db.scalars(public_release_query().where(Release.project_id == project.id, Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
+            stable, prerelease = latest_releases(db.scalars(select(Release).where(Release.project_id == project.id, Release.status == "published", Release.visibility == "public", Release.restricted.is_(False)).order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
             recent_comments = db.scalars(select(ProjectComment).where(ProjectComment.project_id == project.id, ProjectComment.root_id.is_(None)).order_by(ProjectComment.id.desc()).limit(3)).all() if settings.communication_enabled and settings.project_comments_enabled else []
             return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "owner_profile_public": owner_profile_public, "likes": likes, "liked": liked, "bookmarked": bookmarked, "latest_stable": stable, "latest_prerelease": prerelease, "recent_comments": recent_comments, "page_title": project.name, "meta_description": project.summary, "og_image_url": settings.base_url.rstrip("/") + f"/media/{project.cover_media_id}" if project.cover_media_id else None})
 
@@ -263,7 +268,7 @@ def setup(templates, settings, factory):
             category = db.scalar(select(Category).where(Category.slug == slug))
             if category is None:
                 raise HTTPException(404, "not_found")
-            query = project_query(False).join(User, Project.owner_id == User.id).where(Project.visibility == "public", User.status == "active", Project.category_id == category.id)
+            query = project_query(False).join(User, Project.owner_id == User.id).where(public_filter(), Project.category_id == category.id)
             viewer, _ = current_user(request, db, settings)
             words = CATALOG[locale_for(request, settings, viewer)]
             return public_projects(request, db, query, category_label(category, words))
@@ -274,7 +279,7 @@ def setup(templates, settings, factory):
             technology = db.scalar(select(Technology).where(Technology.slug == slug))
             if technology is None:
                 raise HTTPException(404, "not_found")
-            query = project_query(False).join(User, Project.owner_id == User.id).join(ProjectTechnology, ProjectTechnology.project_id == Project.id).where(Project.visibility == "public", User.status == "active", ProjectTechnology.technology_id == technology.id)
+            query = project_query(False).join(User, Project.owner_id == User.id).join(ProjectTechnology, ProjectTechnology.project_id == Project.id).where(public_filter(), ProjectTechnology.technology_id == technology.id)
             return public_projects(request, db, query, technology.name)
 
     def profile_context(db, user_id: int, form_values=None):
@@ -363,14 +368,15 @@ def setup(templates, settings, factory):
                 raise HTTPException(404, "not_found")
             links = [link for link in db.scalars(select(DeveloperLink).where(DeveloperLink.user_id == user.id).order_by(DeveloperLink.sort_order)).all() if safe_url(link.url)]
             techs = db.scalars(select(Technology).join(DeveloperTechnology).where(DeveloperTechnology.user_id == user.id).order_by(Technology.name)).all()
-            projects = db.scalars(project_query().where(Project.owner_id == user.id, Project.visibility == "public").order_by(Project.id.desc()).limit(settings.directory_page_size)).all()
+            projects = db.scalars(project_query().where(personal_project_filter(user.id), public_filter()).order_by(Project.id.desc()).limit(settings.directory_page_size)).all()
             return render_page(request, db, "developer_detail.html", {"developer": profile, "links": links, "public_website": safe_url(user.profile.website_url), "developer_techs": techs, "projects": projects, "project_technologies": technology_map(db, [item.id for item in projects]), "page": 1, "total": len(projects), "preview": True})
 
-    def project_context(db, project=None, form_values=None, error=None):
+    def project_context(db, project=None, form_values=None, error=None, user_id=None):
         selected = set(db.scalars(select(ProjectTechnology.technology_id).where(ProjectTechnology.project_id == project.id)).all()) if project else set()
         if form_values is not None:
             selected = {int(value) for value in form_values.getlist("technology_id") if str(value).isdigit()}
-        return {"project": project, "form_values": form_values or {}, "error": error, "categories": db.scalars(select(Category).where(or_(Category.active.is_(True), Category.id == (project.category_id if project else None))).order_by(Category.sort_order, Category.id)).all(), "technologies": db.scalars(select(Technology).where(or_(Technology.active.is_(True), Technology.id.in_(selected))).order_by(Technology.kind, Technology.name)).all(), "selected_technologies": selected, "statuses": sorted(STATUSES)}
+        organizations = db.scalars(select(Organization).where(or_(Organization.owner_id == user_id, select(OrganizationMember.user_id).where(OrganizationMember.organization_id == Organization.id, OrganizationMember.user_id == user_id, OrganizationMember.role == "admin").exists())).order_by(Organization.name,Organization.id).limit(100)).all() if not project and user_id and settings.collaboration_enabled else []
+        return {"project": project, "organizations": organizations, "form_values": form_values or {}, "error": error, "categories": db.scalars(select(Category).where(or_(Category.active.is_(True), Category.id == (project.category_id if project else None))).order_by(Category.sort_order, Category.id)).all(), "technologies": db.scalars(select(Technology).where(or_(Technology.active.is_(True), Technology.id.in_(selected))).order_by(Technology.kind, Technology.name)).all(), "selected_technologies": selected, "statuses": sorted(STATUSES)}
 
     def project_values(db, form, project=None):
         name = text_field(form, "name", 120, True)
@@ -403,15 +409,15 @@ def setup(templates, settings, factory):
         with factory() as db:
             user = require_member(request, db, settings)
             page = page_number(request)
-            total = db.scalar(select(func.count(Project.id)).where(Project.owner_id == user.id)) or 0
-            projects = db.scalars(project_query().where(Project.owner_id == user.id).order_by(Project.updated_at.desc(), Project.id.desc()).limit(settings.directory_page_size).offset((page - 1) * settings.directory_page_size)).all()
+            total = db.scalar(select(func.count(Project.id)).where(manager_filter(user.id, settings.collaboration_enabled))) or 0
+            projects = db.scalars(project_query().where(manager_filter(user.id, settings.collaboration_enabled)).order_by(Project.updated_at.desc(), Project.id.desc()).limit(settings.directory_page_size).offset((page - 1) * settings.directory_page_size)).all()
             return render_page(request, db, "own_projects.html", {"projects": projects, "page": page, "total": total})
 
     @router.get("/dashboard/projects/create")
     def project_create_page(request: Request):
         with factory() as db:
-            require_member(request, db, settings)
-            return render_page(request, db, "project_form.html", project_context(db))
+            user = require_member(request, db, settings)
+            return render_page(request, db, "project_form.html", project_context(db,user_id=user.id))
 
     @router.post("/dashboard/projects/create")
     async def project_create(request: Request):
@@ -421,9 +427,20 @@ def setup(templates, settings, factory):
             with factory.begin() as db:
                 user = require_member(request, db, settings)
                 values, ids = project_values(db, form)
+                organization_id = str(form.get("organization_id", ""))
+                organization = None
+                if organization_id:
+                    if not settings.collaboration_enabled or not organization_id.isdigit() or len(organization_id)>18:
+                        raise HTTPException(422,"invalid_input")
+                    organization = db.get(Organization,int(organization_id),with_for_update=True)
+                    if organization_role(db,organization,user.id,True) not in {"owner","admin"}:
+                        raise HTTPException(404,"not_found")
                 project = Project(owner_id=user.id, **values, visibility="private")
                 db.add(project)
                 db.flush()
+                if organization:
+                    db.add(OrganizationProject(project_id=project.id,organization_id=organization.id,owned=True))
+                    db.add(AuditLog(actor_id=user.id,action="organization.project_created",target_type="organization",target_id=organization.id))
                 for technology_id in ids:
                     db.add(ProjectTechnology(project_id=project.id, technology_id=technology_id))
                 db.add(AuditLog(actor_id=user.id, action="project.created", target_type="project", target_id=project.id))
@@ -432,38 +449,49 @@ def setup(templates, settings, factory):
             project_id = await run_in_threadpool(save)
         except (HTTPException, IntegrityError) as exc:
             with factory() as db:
-                require_member(request, db, settings)
+                user = require_member(request, db, settings)
                 error = str(exc.detail) if isinstance(exc, HTTPException) else "duplicate_slug"
                 status = exc.status_code if isinstance(exc, HTTPException) else 409
-                return render_page(request, db, "project_form.html", project_context(db, form_values=form, error=error), status)
+                return render_page(request, db, "project_form.html", project_context(db, form_values=form, error=error,user_id=user.id), status)
         return RedirectResponse(f"/dashboard/projects/{project_id}?notice=project_saved", 303)
 
     @router.get("/dashboard/projects/{project_id}")
     def own_project_detail(request: Request, project_id: int):
         with factory() as db:
             user = require_member(request, db, settings)
-            project = owned_project(db, project_id, user.id)
+            project = owned_project(db, project_id, user.id, settings)
             images = db.scalars(select(ProjectImage).options(selectinload(ProjectImage.media)).where(ProjectImage.project_id == project.id).order_by(ProjectImage.sort_order, ProjectImage.id)).all()
             techs = db.scalars(select(Technology).join(ProjectTechnology).where(ProjectTechnology.project_id == project.id).order_by(Technology.name)).all()
             stable, prerelease = latest_releases(db.scalars(select(Release).where(Release.project_id == project.id, Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
             return render_page(request, db, "project_detail.html", {"project": project, "images": images, "project_techs": techs, "latest_stable": stable, "latest_prerelease": prerelease, "preview": True})
 
+    def editable_project(db, project_id, user_id):
+        project = db.scalar(project_query().where(Project.id == project_id).with_for_update())
+        if not delegated(db, settings, project, user_id, "editor", True):
+            raise HTTPException(404, "not_found")
+        return project
+
     @router.get("/dashboard/projects/{project_id}/edit")
     def project_edit_page(request: Request, project_id: int):
         with factory() as db:
             user = require_member(request, db, settings)
-            project = owned_project(db, project_id, user.id)
+            project = editable_project(db, project_id, user.id)
             return render_page(request, db, "project_form.html", project_context(db, project))
 
     @router.post("/dashboard/projects/{project_id}/edit")
     async def project_edit(request: Request, project_id: int):
         form = await request.form()
         require_csrf(request, form)
+        delegated_edit = False
         def save():
+            nonlocal delegated_edit
             with factory.begin() as db:
                 user = require_member(request, db, settings)
-                project = owned_project(db, project_id, user.id)
+                project = editable_project(db, project_id, user.id)
+                delegated_edit = not can_manage(db, settings, project, user.id, True)
                 values, ids = project_values(db, form, project)
+                if (delegated_edit and (values["slug"] != project.slug or values["development_status"] != project.development_status)) or ((ownership(db,project) or project.personal_owner_id) and values["slug"] != project.slug):
+                    raise HTTPException(403, "forbidden")
                 old_ids = set(db.scalars(select(ProjectTechnology.technology_id).where(ProjectTechnology.project_id == project.id)).all())
                 changed = any(getattr(project, key) != value for key, value in values.items()) or old_ids != set(ids)
                 if not changed:
@@ -475,6 +503,7 @@ def setup(templates, settings, factory):
                 for technology_id in ids:
                     db.add(ProjectTechnology(project_id=project.id, technology_id=technology_id))
                 db.add(AuditLog(actor_id=user.id, action="project.updated", target_type="project", target_id=project.id))
+                record_organization_activity(db, project, user.id, "project_updated")
                 if project.visibility == "public":
                     record_activity(db, user.id, project.id, "project.updated")
         try:
@@ -482,11 +511,11 @@ def setup(templates, settings, factory):
         except (HTTPException, IntegrityError) as exc:
             with factory() as db:
                 user = require_member(request, db, settings)
-                project = owned_project(db, project_id, user.id)
+                project = editable_project(db, project_id, user.id)
                 error = str(exc.detail) if isinstance(exc, HTTPException) else "duplicate_slug"
                 status = exc.status_code if isinstance(exc, HTTPException) else 409
                 return render_page(request, db, "project_form.html", project_context(db, project, form, error), status)
-        return RedirectResponse(f"/dashboard/projects/{project_id}?notice=project_saved", 303)
+        return RedirectResponse(f"/collaboration/projects/{project_id}" if delegated_edit else f"/dashboard/projects/{project_id}?notice=project_saved", 303)
 
     @router.post("/dashboard/projects/{project_id}/visibility")
     async def project_visibility(request: Request, project_id: int):
@@ -498,7 +527,7 @@ def setup(templates, settings, factory):
         def save():
             with factory.begin() as db:
                 user = require_member(request, db, settings)
-                project = owned_project(db, project_id, user.id)
+                project = owned_project(db, project_id, user.id, settings, True)
                 if project.visibility == visibility:
                     return
                 was_private = project.visibility == "private"
@@ -507,6 +536,7 @@ def setup(templates, settings, factory):
                     project.published_at = utcnow()
                 project.updated_at = utcnow()
                 db.add(AuditLog(actor_id=user.id, action="project.visibility.updated", target_type="project", target_id=project.id))
+                record_organization_activity(db, project, user.id, "project_visibility_updated")
                 if was_private and visibility == "public":
                     record_activity(db, user.id, project.id, "project.published")
         await run_in_threadpool(save)
@@ -520,8 +550,8 @@ def setup(templates, settings, factory):
             with factory.begin() as db:
                 user = require_member(request, db, settings)
                 db.scalar(select(User.id).where(User.id == user.id).with_for_update())
-                project = db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == user.id).with_for_update())
-                if project is None:
+                project = db.scalar(select(Project).where(Project.id == project_id).with_for_update())
+                if not is_owner(db, settings, project, user.id, True):
                     raise HTTPException(404, "not_found")
                 if str(form.get("confirm_name", "")) != project.name:
                     raise HTTPException(422, "delete_confirmation_invalid")
@@ -546,16 +576,30 @@ def setup(templates, settings, factory):
         await run_in_threadpool(cleanup_keys, factory, settings, release_keys)
         return RedirectResponse("/dashboard/projects?notice=project_deleted", 303)
 
-    async def prepared_upload(request, form, kind):
+    async def prepared_upload(request, form, kind, project_id=None):
         upload = form.get("image")
         if not isinstance(upload, UploadFile):
             raise HTTPException(422, "media_invalid")
         limit = settings.media_avatar_max_bytes if kind == "avatar" else settings.media_cover_max_bytes if kind == "cover" else settings.media_gallery_max_bytes
         dimension = 512 if kind == "avatar" else 1600 if kind == "cover" else 1920
-        with factory() as db:
-            require_member(request, db, settings)
-        data = await read_image_upload(upload, limit)
-        encoded, input_mime, width, height = await run_in_threadpool(encode_image, data, upload.content_type, settings.media_max_pixels, dimension, settings.media_webp_quality)
+        def authorize():
+            with factory.begin() as db:
+                user = require_member(request, db, settings)
+                if project_id is not None and not can_manage(db, settings, db.get(Project, project_id), user.id):
+                    raise HTTPException(404, "not_found")
+                limit_request(db, f"media-upload:{user.id}", 60, 3600)
+        await run_in_threadpool(authorize)
+        limiter = request.app.state.media_encode_limiter
+        try:
+            with anyio.fail_after(2):
+                await limiter.acquire()
+        except TimeoutError:
+            raise HTTPException(503, "request_failed", headers={"Retry-After": "5"}) from None
+        try:
+            data = await read_image_upload(upload, limit)
+            encoded, input_mime, width, height = await run_in_threadpool(encode_image, data, upload.content_type, settings.media_max_pixels, dimension, settings.media_webp_quality)
+        finally:
+            limiter.release()
         original_name = (upload.filename or "image")[:255]
         return encoded, input_mime, width, height, original_name
 
@@ -577,8 +621,8 @@ def setup(templates, settings, factory):
                         db.flush()
                     old_id = profile.avatar_media_id
                 else:
-                    project = db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == user.id).with_for_update())
-                    if project is None:
+                    project = db.scalar(select(Project).where(Project.id == project_id).with_for_update())
+                    if not can_manage(db, settings, project, user.id, True):
                         raise HTTPException(404, "not_found")
                     if kind == "cover":
                         old_id = project.cover_media_id
@@ -619,27 +663,27 @@ def setup(templates, settings, factory):
 
     @router.post("/dashboard/profile/avatar")
     async def avatar_upload(request: Request):
-        form = await request.form(max_files=1, max_fields=10, max_part_size=4096)
-        require_csrf(request, form)
-        image_data = await prepared_upload(request, form, "avatar")
-        await run_in_threadpool(store_image, request, image_data, "avatar")
+        async with request.form(max_files=1, max_fields=10, max_part_size=4096) as form:
+            require_csrf(request, form)
+            image_data = await prepared_upload(request, form, "avatar")
+            await run_in_threadpool(store_image, request, image_data, "avatar")
         return RedirectResponse("/settings/profile?notice=media_saved", 303)
 
     @router.post("/dashboard/projects/{project_id}/cover")
     async def cover_upload(request: Request, project_id: int):
-        form = await request.form(max_files=1, max_fields=10, max_part_size=4096)
-        require_csrf(request, form)
-        image_data = await prepared_upload(request, form, "cover")
-        await run_in_threadpool(store_image, request, image_data, "cover", project_id)
+        async with request.form(max_files=1, max_fields=10, max_part_size=4096) as form:
+            require_csrf(request, form)
+            image_data = await prepared_upload(request, form, "cover", project_id)
+            await run_in_threadpool(store_image, request, image_data, "cover", project_id)
         return RedirectResponse(f"/dashboard/projects/{project_id}/images?notice=media_saved", 303)
 
     @router.post("/dashboard/projects/{project_id}/images")
     async def gallery_upload(request: Request, project_id: int):
-        form = await request.form(max_files=1, max_fields=10, max_part_size=4096)
-        require_csrf(request, form)
-        alt_text = text_field(form, "alt_text", 200)
-        image_data = await prepared_upload(request, form, "gallery")
-        await run_in_threadpool(store_image, request, image_data, "gallery", project_id, alt_text)
+        async with request.form(max_files=1, max_fields=10, max_part_size=4096) as form:
+            require_csrf(request, form)
+            alt_text = text_field(form, "alt_text", 200)
+            image_data = await prepared_upload(request, form, "gallery", project_id)
+            await run_in_threadpool(store_image, request, image_data, "gallery", project_id, alt_text)
         return RedirectResponse(f"/dashboard/projects/{project_id}/images?notice=media_saved", 303)
 
     def remove_image(request, kind, project_id=None, image_id=None):
@@ -654,8 +698,8 @@ def setup(templates, settings, factory):
                 profile.avatar_media_id = None
                 profile.updated_at = utcnow()
             else:
-                project = db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == user.id).with_for_update())
-                if project is None:
+                project = db.scalar(select(Project).where(Project.id == project_id).with_for_update())
+                if not can_manage(db, settings, project, user.id, True):
                     raise HTTPException(404, "not_found")
                 if kind == "cover":
                     if project.cover_media_id is None:
@@ -686,7 +730,7 @@ def setup(templates, settings, factory):
     def project_images_page(request: Request, project_id: int):
         with factory() as db:
             user = require_member(request, db, settings)
-            project = owned_project(db, project_id, user.id)
+            project = owned_project(db, project_id, user.id, settings)
             images = db.scalars(select(ProjectImage).options(selectinload(ProjectImage.media)).where(ProjectImage.project_id == project.id).order_by(ProjectImage.sort_order, ProjectImage.id)).all()
             return render_page(request, db, "project_images.html", {"project": project, "images": images})
 
@@ -715,8 +759,8 @@ def setup(templates, settings, factory):
         def save():
             with factory.begin() as db:
                 user = require_member(request, db, settings)
-                project = db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == user.id).with_for_update())
-                if project is None:
+                project = db.scalar(select(Project).where(Project.id == project_id).with_for_update())
+                if not can_manage(db, settings, project, user.id, True):
                     raise HTTPException(404, "not_found")
                 images = db.scalars(select(ProjectImage).where(ProjectImage.project_id == project_id).order_by(ProjectImage.sort_order, ProjectImage.id)).all()
                 index = next((position for position, item in enumerate(images) if item.id == image_id), None)
@@ -744,18 +788,14 @@ def setup(templates, settings, factory):
             if asset is None or asset.state != "active":
                 raise HTTPException(404, "not_found")
             user, _ = current_user(request, db, settings)
-            allowed = bool(user and (user.id == asset.owner_id or (has_permission(db, user.id, "admin.access") and has_permission(db, user.id, "content.read"))))
-            public_avatar = db.scalar(select(DeveloperProfile.user_id).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.avatar_media_id == media_id, DeveloperProfile.visibility == "public", User.status == "active"))
-            public_project = db.scalar(select(Project.id).join(User, User.id == Project.owner_id).where(Project.cover_media_id == media_id, Project.visibility == "public", User.status == "active"))
-            public_gallery = db.scalar(select(Project.id).join(ProjectImage, ProjectImage.project_id == Project.id).join(User, User.id == Project.owner_id).where(ProjectImage.media_id == media_id, Project.visibility == "public", User.status == "active"))
-            if not (allowed or public_avatar or public_project or public_gallery):
+            admin = bool(user and has_permission(db, user.id, "admin.access") and has_permission(db, user.id, "content.read"))
+            project = db.scalar(project_query(eager=False).where(or_(Project.cover_media_id == media_id, select(ProjectImage.id).where(ProjectImage.project_id == Project.id, ProjectImage.media_id == media_id).exists())))
+            public_avatar = db.scalar(select(DeveloperProfile.user_id).join(User, User.id == DeveloperProfile.user_id).where(DeveloperProfile.avatar_media_id == media_id, DeveloperProfile.visibility == "public", DeveloperProfile.moderation_restricted.is_(False), User.status == "active")) if not project and not admin and not (user and user.id == asset.owner_id) else None
+            allowed = admin or (can_view_project(db, settings, project, getattr(user,"id",None)) if project else bool(public_avatar or user and user.id == asset.owner_id))
+            if not allowed:
                 raise HTTPException(404, "not_found")
             stream = open_media(settings, asset.storage_key)
-        def chunks():
-            with stream:
-                while data := stream.read(65536):
-                    yield data
-        return StreamingResponse(chunks(), media_type="image/webp", headers={"Cache-Control": "private, no-store", "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff"})
+        return PrivateFileResponse(stream, "image/webp", "inline")
 
     def admin_user(request, db, permission):
         user = require_member(request, db, settings)

@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 
+from app.core.collaboration import can_manage, responsible_user
 from app.core.communication import blocked, bounded_text, communication_limit, page_number, project_access, release_access, require_feature, require_member, require_project_writable
 from app.core.communication_notifications import notify
 from app.core.models import ProjectComment, ReleaseComment, User, utcnow
@@ -18,15 +19,13 @@ def setup(templates, settings, factory):
         require_feature(settings, "project_comments_enabled" if kind == "projects" else "release_comments_enabled")
         viewer, _ = current_user(request, db, settings)
         if kind == "projects":
-            project = project_access(db, parent_id, viewer)
+            project = project_access(db, parent_id, viewer, settings, write)
             release = None
             model = ProjectComment
             parent_column = ProjectComment.project_id
             enabled = project.project_comments_enabled
         else:
-            project, release = release_access(db, parent_id, viewer, write)
-            if project.visibility != "public" or release.visibility != "public":
-                raise HTTPException(404, "not_found")
+            project, release = release_access(db, parent_id, viewer, write, settings)
             model = ReleaseComment
             parent_column = ReleaseComment.release_id
             enabled = project.release_comments_enabled
@@ -94,7 +93,7 @@ def setup(templates, settings, factory):
             item = model(**{column.key: parent_id}, author_id=user.id, body=body, root_id=root.id if root else None, reply_to_id=target.id if target else None, created_at=stamp, updated_at=stamp)
             db.add(item)
             db.flush()
-            recipient_id = target.author_id if target else project.owner_id
+            recipient_id = target.author_id if target else responsible_user(db,project)
             event = "comment_reply" if target and kind == "projects" else "release_reply" if target else "project_comment" if kind == "projects" else "release_comment"
             notify(db, settings, recipient_id, user.id, event, item.id)
         return RedirectResponse(path(kind, parent_id), 303)
@@ -140,9 +139,12 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             project, _, _, model, column = scope(db, request, kind, parent_id, True)
             user = require_member(request, db, settings)
-            if user.id != project.owner_id:
+            if not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(404, "not_found")
             item = comment(db, model, column, parent_id, comment_id)
+            item = db.get(model, item.id, with_for_update=True, populate_existing=True)
+            if item.moderation_hidden:
+                raise HTTPException(409, "moderation_restricted")
             item.hidden = request.url.path.endswith("/hide")
         return RedirectResponse(path(kind, parent_id), 303)
 

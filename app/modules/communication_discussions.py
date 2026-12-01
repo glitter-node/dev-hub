@@ -3,6 +3,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
+from app.core.collaboration import can_manage, responsible_user
 from app.core.communication import blocked, bounded_text, communication_limit, page_number, project_access, require_feature, require_member, require_project_writable
 from app.core.communication_notifications import notify
 from app.core.models import DiscussionReply, Project, ProjectDiscussion, User, utcnow
@@ -19,13 +20,13 @@ def setup(templates, settings, factory):
 
     def context(db, request, username, slug):
         viewer, _ = current_user(request, db, settings)
-        user = db.scalar(select(User).where(User.username == username, User.status == "active"))
+        user = db.scalar(select(User).where(User.username == username))
         if user is None:
             raise HTTPException(404, "not_found")
         project = db.scalar(select(Project).options(selectinload(Project.owner).selectinload(User.profile)).where(Project.owner_id == user.id, Project.slug == slug))
         if project is None:
             raise HTTPException(404, "not_found")
-        project_access(db, project.id, viewer)
+        project = project_access(db, project.id, viewer, settings, request.method == "POST")
         if request.method == "POST":
             require_project_writable(project)
         return project, viewer
@@ -68,7 +69,7 @@ def setup(templates, settings, factory):
             if not project.discussions_enabled:
                 raise HTTPException(409, "communication_disabled")
             category = str(form.get("category", ""))
-            if category not in CATEGORIES or category == "announcement" and user.id != project.owner_id:
+            if category not in CATEGORIES or category == "announcement" and not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(403, "forbidden")
             title = bounded_text(form.get("title"), settings.discussion_title_max_length)
             body = bounded_text(form.get("body"), settings.discussion_body_max_length)
@@ -77,7 +78,7 @@ def setup(templates, settings, factory):
             db.add(item)
             db.flush()
             item_id = item.id
-            notify(db, settings, project.owner_id, user.id, "discussion", item.id)
+            notify(db, settings, responsible_user(db,project), user.id, "discussion", item.id)
         return RedirectResponse(f"{base(username, slug)}/{item_id}", 303)
 
     @router.get("/projects/{username}/{slug}/discussions/{discussion_id}")
@@ -86,7 +87,7 @@ def setup(templates, settings, factory):
         with factory() as db:
             project, viewer = context(db, request, username, slug)
             item = thread(db, project, discussion_id)
-            if item.hidden and (viewer is None or viewer.id not in {item.author_id, project.owner_id}):
+            if item.moderation_hidden or item.hidden and (viewer is None or viewer.id != item.author_id and not can_manage(db,settings,project,viewer.id)):
                 raise HTTPException(404, "not_found")
             page = page_number(request)
             replies = db.scalars(select(DiscussionReply).where(DiscussionReply.discussion_id == item.id).order_by(DiscussionReply.id).limit(20).offset((page - 1) * 20)).all()
@@ -104,7 +105,7 @@ def setup(templates, settings, factory):
             project, _ = context(db, request, username, slug)
             require_project_writable(project)
             item = thread(db, project, discussion_id)
-            if not project.discussions_enabled or item.hidden and user.id != project.owner_id or item.locked and user.id != project.owner_id:
+            if not project.discussions_enabled or item.moderation_hidden or item.hidden and not can_manage(db,settings,project,user.id,True) or item.locked and not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(409, "communication_locked")
             if blocked(db, user.id, item.author_id):
                 raise HTTPException(403, "forbidden")
@@ -164,7 +165,7 @@ def setup(templates, settings, factory):
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
             item = thread(db, project, discussion_id)
-            if action in {"pin", "unpin", "lock", "unlock"} and user.id != project.owner_id or action in {"resolve", "reopen"} and (item.category != "question" or user.id not in {project.owner_id, item.author_id}):
+            if action in {"pin", "unpin", "lock", "unlock"} and not can_manage(db,settings,project,user.id,True) or action in {"resolve", "reopen"} and (item.category != "question" or user.id != item.author_id and not can_manage(db,settings,project,user.id,True)):
                 raise HTTPException(404, "not_found")
             setattr(item, {"pin": "pinned", "unpin": "pinned", "lock": "locked", "unlock": "locked", "resolve": "resolved", "reopen": "resolved"}[action], action in {"pin", "lock", "resolve"})
         return RedirectResponse(f"{base(username, slug)}/{discussion_id}", 303)
@@ -208,9 +209,12 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            if user.id != project.owner_id:
+            if not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(404, "not_found")
             item = thread(db, project, discussion_id)
+            item = db.get(ProjectDiscussion, item.id, with_for_update=True, populate_existing=True)
+            if item.moderation_hidden:
+                raise HTTPException(409, "moderation_restricted")
             item.hidden = request.url.path.endswith("/hide")
         return RedirectResponse(f"{base(username, slug)}/{discussion_id}", 303)
 
@@ -222,12 +226,15 @@ def setup(templates, settings, factory):
         with factory.begin() as db:
             user = require_member(request, db, settings)
             project, _ = context(db, request, username, slug)
-            if user.id != project.owner_id:
+            if not can_manage(db,settings,project,user.id,True):
                 raise HTTPException(404, "not_found")
             item = thread(db, project, discussion_id)
             reply = db.scalar(select(DiscussionReply).where(DiscussionReply.id == reply_id, DiscussionReply.discussion_id == item.id))
             if reply is None:
                 raise HTTPException(404, "not_found")
+            reply = db.get(DiscussionReply, reply.id, with_for_update=True, populate_existing=True)
+            if reply.moderation_hidden:
+                raise HTTPException(409, "moderation_restricted")
             reply.hidden = request.url.path.endswith("/hide")
         return RedirectResponse(f"{base(username, slug)}/{discussion_id}", 303)
 

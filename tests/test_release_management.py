@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import UniqueConstraint
 from starlette.routing import Match
 
-from app.core.models import Release
+from app.core.models import Release, User
 from app.core.release_storage import validate_upload_name
 from app.core.releases import external_url, latest_releases, may_view, normalize_version, release_type_for, render_notes, version_key
 from app.modules import release_management
@@ -65,14 +65,16 @@ def test_project_version_unique_and_visibility_inheritance():
     assert any({column.name for column in item.columns} == {"project_id", "version"} for item in Release.__table__.constraints if isinstance(item, UniqueConstraint))
     owner = SimpleNamespace(id=7)
     viewer = SimpleNamespace(id=8)
-    project = SimpleNamespace(id=5, owner_id=7, visibility="private", owner=SimpleNamespace(status="active"))
+    project = SimpleNamespace(id=5, owner_id=7, personal_owner_id=None, visibility="private", moderation_restricted=False, owner=SimpleNamespace(status="active"))
+    db = SimpleNamespace(get=lambda model, key, **kwargs: SimpleNamespace(status="active") if model is User else None)
+    settings = SimpleNamespace(collaboration_enabled=False)
     release = SimpleNamespace(project_id=5, status="published", visibility="public", restricted=False)
-    assert may_view(release, project, owner)
-    assert not may_view(release, project, viewer)
+    assert may_view(release, project, owner, db=db, settings=settings)
+    assert not may_view(release, project, viewer, db=db, settings=settings)
     project.visibility = "public"
-    assert may_view(release, project, viewer)
+    assert may_view(release, project, viewer, db=db, settings=settings)
     release.restricted = True
-    assert not may_view(release, project, viewer)
+    assert not may_view(release, project, viewer, db=db, settings=settings)
 
 
 def test_upload_name_and_declared_type_policy():

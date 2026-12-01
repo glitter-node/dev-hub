@@ -1,0 +1,6 @@
+{% extends 'layout.html' %}
+{% block content %}
+<section class="panel"><h1>{{ words.get('beta_' ~ policy_kind) }}</h1>
+{% if policy_item %}<p>{{ words.beta_version }}: {{ policy_item.version }}</p><div class="beta-text">{{ policy_item.texts[locale] }}</div>{% else %}<p role="alert">{{ words.beta_policy_unavailable }}</p>{% endif %}
+<p><a href="/beta">{{ words.beta_help }}</a></p></section>
+{% endblock %}

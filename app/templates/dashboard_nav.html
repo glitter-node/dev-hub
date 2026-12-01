@@ -4,6 +4,10 @@
     <a href="/dashboard"{% if request.url.path == '/dashboard' %} aria-current="page"{% endif %}>{{ icon('layout-dashboard') }}{{ words.overview }}</a>
     <a href="/dashboard/profile"{% if request.url.path == '/dashboard/profile' or request.url.path == '/dashboard/profile/preview' %} aria-current="page"{% endif %}>{{ icon('user') }}{{ words.developer_profile }}</a>
     <a href="/dashboard/projects"{% if request.url.path.startswith('/dashboard/projects') %} aria-current="page"{% endif %}>{{ icon('code') }}{{ words.my_projects }}</a>
+    {% if settings.collaboration_enabled %}<a href="/organizations">{{ icon('users') }}{{ words.collab_organizations }}</a>{% endif %}
+    {% if settings.moderation_enabled %}<a href="/dashboard/moderation">{{ icon('shield-check') }}{{ words.moderation_personal }}</a>{% endif %}
+    {% if settings.service_policies_enabled %}<a href="/dashboard/onboarding"{% if request.url.path == "/dashboard/onboarding" %} aria-current="page"{% endif %}>{{ words.beta_onboarding }}</a><a href="/dashboard/feedback"{% if request.url.path.startswith("/dashboard/feedback") %} aria-current="page"{% endif %}>{{ words.beta_feedback }}</a>{% endif %}
+    <a href="/dashboard/privacy"{% if request.url.path.startswith("/dashboard/privacy") %} aria-current="page"{% endif %}>{{ icon('shield-check') }}{{ words.production_privacy }}</a>
     <a href="/settings/profile"{% if request.url.path.startswith('/settings') %} aria-current="page"{% endif %}>{{ icon('settings') }}{{ words.account_settings }}</a>
   </div></div>
   <div class="dashboard-nav-group"><h2>{{ words.social }}</h2><div class="dashboard-nav-links">

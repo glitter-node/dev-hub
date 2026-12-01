@@ -1,0 +1,4 @@
+{% extends 'layout.html' %}
+{% block content %}
+<section class="panel"><h1>{{ words.beta_feedback }} #{{ item.id }}</h1><p><a href="/dashboard/feedback">{{ words.beta_my_feedback }}</a></p><p>{{ words.get('beta_' ~ item.status) }}</p>{% if item.status != 'withdrawn' %}<h2>{{ item.title }}</h2><p>{{ words.get('beta_' ~ item.category) }}</p><div class="beta-text">{{ item.body }}</div><h2>{{ words.beta_response }}</h2><div class="beta-text">{{ item.response or words.beta_no_response }}</div><form method="post" action="/dashboard/feedback/{{ item.id }}/withdraw"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><p>{{ words.beta_withdraw_warning }}</p><button class="button button-secondary">{{ words.beta_withdraw }}</button></form>{% else %}<p>{{ words.beta_withdraw_warning }}</p>{% endif %}</section>
+{% endblock %}

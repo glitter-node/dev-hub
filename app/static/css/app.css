@@ -304,3 +304,23 @@ html[lang^="ko"] .home-hero h1,html[lang^="ko"] .home-hero p,html[lang^="ko"] .h
 }
 @media(max-width:600px){.preference-controls [data-preference-label]{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}
 @media(max-width:390px){.header-actions>.communication-header{margin-right:0}.header-container>.brand{font-size:1rem}}
+
+.collab-section { min-width: 0; margin-block: 1rem; overflow-wrap: anywhere; }
+.collab-form { display: grid; gap: .75rem; min-width: 0; margin-block: .75rem; }
+.collab-form label { display: grid; gap: .25rem; min-width: 0; }
+.collab-form input, .collab-form textarea, .collab-form select, .collab-form button { max-width: 100%; min-width: 0; box-sizing: border-box; }
+
+.moderation-nav { flex-wrap: wrap; gap: var(--space-2, .5rem); margin-block-end: 1rem; }
+.moderation-nav a { white-space: normal; }
+
+.skip-link{position:absolute;inset-inline-start:var(--space-3);top:var(--space-3);z-index:1000;transform:translateY(-200%);padding:var(--space-3);background:var(--color-surface);color:var(--color-text);border:2px solid var(--color-border);border-radius:var(--radius-sm)}
+.skip-link:focus{transform:none}
+.beta-notice{padding:var(--space-3);margin-block:var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-sm);overflow-wrap:anywhere}
+.beta-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-block:var(--space-3);line-height:1.6}
+.beta-feedback-list{list-style:none;padding:0;margin:0}
+.beta-feedback-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);padding-block:var(--space-3);border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
+.footer-container nav{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+
+.production-status{display:grid;align-items:center;min-height:100vh;padding-block:var(--space-6)}
+.production-status>.card{width:min(100%,42rem);margin-inline:auto;overflow-wrap:anywhere}
+.production-status nav a[aria-current=page]{font-weight:var(--weight-medium);text-decoration:underline}

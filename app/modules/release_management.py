@@ -1,9 +1,12 @@
+from app.core.collaboration import record_organization_activity, delegated, can_view_project, ownership, personal_owner
 import logging
 import heapq
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import RedirectResponse
+from starlette.concurrency import run_in_threadpool
+from app.core.file_delivery import PrivateFileResponse
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
@@ -11,7 +14,8 @@ from starlette.datastructures import UploadFile
 
 from app.core.models import AuditLog, DeveloperFollow, Project, Release, ReleaseAsset, ReleaseChangelog, ReleaseComment, ReleaseFileCleanup, ReleaseNotificationJob, SocialActivity, User, utcnow
 from app.core.communication_notifications import process_release_job
-from app.core.release_storage import delete_file, open_file, store_upload
+from app.core.release_storage import delete_file, open_file, store_upload_sync
+from app.core.moderation import record
 from app.core.releases import CATEGORIES, external_url, latest_releases, may_view, normalize_version, public_release_query, render_notes, validate_type, version_key
 from app.core.security import limit_request, require_csrf
 from app.core.web import current_user, has_permission, render
@@ -76,8 +80,8 @@ def setup(templates, settings, factory):
         return user
 
     def project_for_owner(db, project_id, user):
-        project = db.scalar(select(Project).options(selectinload(Project.owner).selectinload(User.profile)).where(Project.id == project_id, Project.owner_id == user.id))
-        if project is None:
+        project = db.scalar(select(Project).options(selectinload(Project.owner).selectinload(User.profile)).where(Project.id == project_id).with_for_update())
+        if not delegated(db, settings, project, user.id, "release_manager", True):
             raise HTTPException(404, "not_found")
         return project
 
@@ -89,9 +93,10 @@ def setup(templates, settings, factory):
             raise HTTPException(404, "not_found")
         return project, release
 
-    def public_project(db, username, slug):
-        project = db.scalar(select(Project).options(selectinload(Project.owner).selectinload(User.profile)).join(User, User.id == Project.owner_id).where(User.username == username, User.status == "active", Project.slug == slug, Project.visibility == "public"))
-        if project is None:
+    def public_project(db, request, username, slug):
+        project = db.scalar(select(Project).options(selectinload(Project.owner).selectinload(User.profile)).join(User, User.id == Project.owner_id).where(User.username == username, Project.slug == slug))
+        viewer, _ = current_user(request,db,settings)
+        if not can_view_project(db,settings,project,getattr(viewer,"id",None)) or project.visibility != "public" and not settings.collaboration_enabled:
             raise HTTPException(404, "not_found")
         return project
 
@@ -103,26 +108,26 @@ def setup(templates, settings, factory):
         changes = db.scalars(select(ReleaseChangelog).where(ReleaseChangelog.release_id == release.id).order_by(ReleaseChangelog.sort_order, ReleaseChangelog.id).limit(100)).all()
         siblings = heapq.nlargest(5, db.scalars(select(Release).where(Release.project_id == project.id, Release.id != release.id, Release.status.in_(("published", "archived")), Release.visibility == "public", Release.restricted.is_(False)).execution_options(yield_per=200)), key=lambda item: (version_key(item.version), item.published_at or datetime.min, item.id))
         viewer, _ = current_user(request, db, settings)
-        recent_comments = db.scalars(select(ReleaseComment).where(ReleaseComment.release_id == release.id, ReleaseComment.root_id.is_(None)).order_by(ReleaseComment.id.desc()).limit(3)).all() if settings.communication_enabled and settings.release_comments_enabled and release.status in {"published", "archived"} and release.visibility == "public" and project.visibility == "public" and not release.restricted else []
+        recent_comments = db.scalars(select(ReleaseComment).where(ReleaseComment.release_id == release.id, ReleaseComment.root_id.is_(None)).order_by(ReleaseComment.id.desc()).limit(3)).all() if not admin_view and settings.communication_enabled and settings.release_comments_enabled and release.status in {"published", "archived"} and not release.restricted else []
         permissions = {key: bool(viewer and has_permission(db, viewer.id, key)) for key in ("users.read", "roles.read", "audit.read", "content.read", "catalog.read", "social.read", "release.manage")}
         return render(templates, request, settings, db, "release_detail.html", {"project": project, "release": release, "assets": assets, "changes": changes, "previous": siblings, "recent_comments": recent_comments, "rendered_notes": render_notes(release.notes), "owner_view": owner, "admin_view": admin_view, "admin_section": "releases", "admin_permissions": permissions, "page_title": release.title})
 
     @router.get("/projects/{username}/{slug}/releases")
     def public_list(request: Request, username: str, slug: str):
         with factory() as db:
-            project = public_project(db, username, slug)
+            project = public_project(db, request, username, slug)
             page = page_value(request)
-            query = public_release_query().where(Release.project_id == project.id)
+            query = select(Release).where(Release.project_id == project.id, Release.status.in_(("published","archived")), Release.visibility == "public", Release.restricted.is_(False))
             total = db.scalar(select(func.count()).select_from(query.with_only_columns(Release.id).subquery())) or 0
             releases = db.scalars(query.order_by(Release.published_at.desc(), Release.id.desc()).limit(20).offset((page - 1) * 20)).all()
-            stable, prerelease = latest_releases(db.scalars(public_release_query().where(Release.project_id == project.id, Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
+            stable, prerelease = latest_releases(db.scalars(query.where(Release.status == "published").order_by(Release.published_at.desc(), Release.id.desc()).execution_options(yield_per=200)))
             return render(templates, request, settings, db, "release_list.html", {"project": project, "releases": releases, "asset_counts": asset_counts(db, releases), "latest_stable": stable, "latest_prerelease": prerelease, "page": page, "total": total, "page_size": 20})
 
     @router.get("/projects/{username}/{slug}/releases/{release_id}")
     def public_detail(request: Request, username: str, slug: str, release_id: int):
         with factory() as db:
-            project = public_project(db, username, slug)
-            release = db.scalar(public_release_query().where(Release.project_id == project.id, Release.id == release_id))
+            project = public_project(db, request, username, slug)
+            release = db.scalar(select(Release).where(Release.project_id == project.id, Release.id == release_id, Release.status.in_(("published","archived")), Release.visibility == "public", Release.restricted.is_(False)))
             if release is None:
                 raise HTTPException(404, "not_found")
             return release_page(request, db, project, release)
@@ -254,8 +259,8 @@ def setup(templates, settings, factory):
                 release.published_at = utcnow()
                 if project.visibility == "public" and release.visibility == "public" and not release.restricted:
                     db.add(SocialActivity(actor_id=user.id, project_id=project.id, release_id=release.id, event_type="release.published"))
-                    if settings.communication_enabled and settings.notifications_enabled:
-                        last_follower = db.scalar(select(func.max(DeveloperFollow.id)).where(DeveloperFollow.following_id == project.owner_id)) or 0
+                    if settings.communication_enabled and settings.notifications_enabled and not ownership(db,project):
+                        last_follower = db.scalar(select(func.max(DeveloperFollow.id)).where(DeveloperFollow.following_id == personal_owner(project))) or 0
                         db.add(ReleaseNotificationJob(release_id=release.id, last_follow_id=0, max_follow_id=last_follower, completed=False))
                         db.flush()
                         process_release_job(db, settings, release.id)
@@ -266,6 +271,7 @@ def setup(templates, settings, factory):
             else:
                 raise HTTPException(409, "release_invalid_transition")
             db.add(AuditLog(actor_id=user.id, action=f"release.{action}", target_type="release", target_id=release_id))
+            record_organization_activity(db, project, user.id, "release_" + action)
         cleanup_keys(factory, settings, keys)
         return RedirectResponse(f"/dashboard/projects/{project_id}/releases", 303)
 
@@ -321,31 +327,27 @@ def setup(templates, settings, factory):
             db.add(ReleaseAsset(release_id=release.id, kind="external", display_name=name, external_url=url, sort_order=count))
         return RedirectResponse(f"/dashboard/projects/{project_id}/releases/{release_id}", 303)
 
-    @router.post("/dashboard/projects/{project_id}/releases/{release_id}/assets/upload")
-    async def upload(request: Request, project_id: int, release_id: int):
-        if not settings.release_upload_enabled:
-            raise HTTPException(503, "release_upload_disabled")
-        form = await request.form()
-        require_csrf(request, form)
-        uploaded = form.get("asset")
-        if not isinstance(uploaded, UploadFile):
-            raise HTTPException(422, "release_invalid_file")
+    def upload_asset(request, project_id, release_id, uploaded):
+        with factory.begin() as db:
+            user = member(request, db)
+            _, release = release_for_owner(db, project_id, release_id, user, True)
+            if release.status != "draft":
+                raise HTTPException(409, "release_published_immutable")
+            limit_request(db, f"release-upload:{user.id}", 30, 3600)
         key = None
         try:
+            key, name, size, checksum = store_upload_sync(settings, uploaded)
             with factory.begin() as db:
                 user = member(request, db)
                 _, release = release_for_owner(db, project_id, release_id, user, True)
                 if release.status != "draft":
                     raise HTTPException(409, "release_published_immutable")
                 count, total = db.execute(select(func.count(ReleaseAsset.id), func.coalesce(func.sum(ReleaseAsset.file_size), 0)).where(ReleaseAsset.release_id == release.id)).one()
-                if count >= settings.release_max_assets:
-                    raise HTTPException(422, "release_limit_reached")
-                key, name, size, checksum = await store_upload(settings, uploaded)
-                if total + size > settings.release_max_total_bytes:
+                if count >= settings.release_max_assets or total + size > settings.release_max_total_bytes:
                     raise HTTPException(422, "release_limit_reached")
                 db.add(ReleaseAsset(release_id=release.id, kind="internal", display_name=name, original_name=name, storage_key=key, media_type=uploaded.content_type, file_size=size, sha256=checksum, sort_order=count))
                 db.flush()
-        except Exception:
+        except BaseException:
             if key:
                 try:
                     delete_file(settings, key)
@@ -354,6 +356,17 @@ def setup(templates, settings, factory):
                     with factory.begin() as db:
                         db.add(ReleaseFileCleanup(storage_key=key))
             raise
+
+    @router.post("/dashboard/projects/{project_id}/releases/{release_id}/assets/upload")
+    async def upload(request: Request, project_id: int, release_id: int):
+        if not settings.release_upload_enabled:
+            raise HTTPException(503, "release_upload_disabled")
+        async with request.form(max_files=1, max_fields=10, max_part_size=4096) as form:
+            require_csrf(request, form)
+            uploaded = form.get("asset")
+            if not isinstance(uploaded, UploadFile):
+                raise HTTPException(422, "release_invalid_file")
+            await run_in_threadpool(upload_asset, request, project_id, release_id, uploaded)
         return RedirectResponse(f"/dashboard/projects/{project_id}/releases/{release_id}", 303)
 
     @router.post("/dashboard/projects/{project_id}/releases/{release_id}/assets/{asset_id}/delete")
@@ -378,10 +391,10 @@ def setup(templates, settings, factory):
     def authorized_asset(db, request, asset_id):
         asset = db.get(ReleaseAsset, asset_id)
         release = db.get(Release, asset.release_id) if asset else None
-        project = db.scalar(select(Project).options(selectinload(Project.owner)).where(Project.id == release.project_id)) if release else None
+        project = db.get(Project, release.project_id) if release else None
         viewer, _ = current_user(request, db, settings)
         admin = bool(viewer and has_permission(db, viewer.id, "admin.access") and has_permission(db, viewer.id, "content.read"))
-        if not may_view(release, project, viewer, admin) or release.status == "draft" or release.restricted or asset.restricted:
+        if not (may_view(release, project, viewer, admin, db, settings)) or release.status == "draft" or release.restricted or asset.restricted:
             raise HTTPException(404, "not_found")
         return asset, release
 
@@ -404,12 +417,7 @@ def setup(templates, settings, factory):
             if stream is not None:
                 stream.close()
             raise
-        def chunks():
-            with stream:
-                while chunk := stream.read(65536):
-                    yield chunk
-        response = StreamingResponse(chunks(), media_type="application/octet-stream", headers={"Content-Disposition": f'attachment; filename="{filename}"', "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
-        return response
+        return PrivateFileResponse(stream, "application/octet-stream", f'attachment; filename="{filename}"')
 
     @router.get("/release-assets/{asset_id}/external")
     def external(request: Request, asset_id: int):
@@ -469,7 +477,7 @@ def setup(templates, settings, factory):
         require_csrf(request, form)
         reason = str(form.get("reason", "")).strip()
         value = str(form.get("restricted", ""))
-        if not reason or len(reason) > 500 or value not in {"0", "1"}:
+        if not reason or len(reason) > 500 or "\x00" in reason or value not in {"0", "1"}:
             raise HTTPException(422, "invalid_input")
         with factory.begin() as db:
             user = member(request, db)
@@ -478,8 +486,11 @@ def setup(templates, settings, factory):
             release = db.get(Release, release_id, with_for_update=True)
             if release is None:
                 raise HTTPException(404, "not_found")
+            changed = release.restricted != (value == "1")
             release.restricted = value == "1"
             release.restriction_reason = reason
+            if settings.moderation_enabled and changed:
+                record(db, user.id, "release", release.id, "restrict" if release.restricted else "restore", reason, release.created_by)
             db.add(AuditLog(actor_id=user.id, action="release.restriction.updated", target_type="release", target_id=release.id, details=reason))
         return RedirectResponse(f"/admin/releases/{release_id}", 303)
 
@@ -489,7 +500,7 @@ def setup(templates, settings, factory):
         require_csrf(request, form)
         reason = str(form.get("reason", "")).strip()
         value = str(form.get("restricted", ""))
-        if not reason or len(reason) > 500 or value not in {"0", "1"}:
+        if not reason or len(reason) > 500 or "\x00" in reason or value not in {"0", "1"}:
             raise HTTPException(422, "invalid_input")
         with factory.begin() as db:
             user = member(request, db)
@@ -498,8 +509,11 @@ def setup(templates, settings, factory):
             asset = db.scalar(select(ReleaseAsset).where(ReleaseAsset.id == asset_id, ReleaseAsset.release_id == release_id).with_for_update())
             if asset is None:
                 raise HTTPException(404, "not_found")
+            changed = asset.restricted != (value == "1")
             asset.restricted = value == "1"
             asset.restriction_reason = reason
+            if settings.moderation_enabled and changed:
+                record(db, user.id, "release_asset", asset.id, "restrict" if asset.restricted else "restore", reason, asset.release.created_by)
             db.add(AuditLog(actor_id=user.id, action="release.asset.restriction.updated", target_type="release_asset", target_id=asset.id, details=reason))
         return RedirectResponse(f"/admin/releases/{release_id}", 303)
 

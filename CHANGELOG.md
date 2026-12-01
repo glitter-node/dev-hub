@@ -1,6 +1,88 @@
 # Changelog
 
-## [0.5.0] - Communication (development, not released)
+The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. Local HEAD is `c2b05c0` and no v1.0.0 tag was observed; Git release has not been confirmed.
+
+## [1.0.0] - Production (development complete; operator validation reported passed)
+
+- Explicit production launch gate, approved policy SHA-256 binding and fail-closed registration. Preserve policy, onboarding and feedback routes after beta.
+- Localized service status and notice, maintenance 503/Retry-After and readiness revision check; read-only administrator production screen.
+- Owner-scoped privacy requests, dedicated staff permissions, bounded intake, audited revision-checked processing and withdrawal.
+- Explicit closed-request text retention tool (disabled by default), offline backup manifest verification, standard Uvicorn access query redaction and production preflight.
+- Additive revision `0015_production`, four-language UI, operational runbook and manual validation checklist.
+- The operator reports migration `0015_production` applied, browser checks 26/26 and operational checks 8/8 passed, both preflights passed, production configuration active, and policies approved. Production-setting server startup logs and Git release are not evidenced by this documentation update. Automated tests were not run for this update.
+
+## [0.9.0] - Public Beta (release readiness completed)
+
+- Optional onboarding, localized public beta guide, notice, policy links and keyboard skip link.
+- Operator-approved four-language external policy publication and version/fingerprint-bound registration and member acceptance history.
+- Private member feedback, withdrawal, bounded intake and cursor pagination; administrator review, response, dedicated permissions and stale edit protection.
+- Additive revision `0014_public_beta`, read-only beta readiness checks and updated security preflight, implementation and operator validation documents.
+- The operator reports DB Migration `0014_public_beta` applied and application startup passed. No new dependency or automatic telemetry was introduced.
+
+### Validation
+
+- Final implementation completed.
+- Manual browser validation `VAL-001` through `VAL-022`: **22/22 Passed**.
+- Operational validation `OPS-001` through `OPS-005`: **5/5 Passed**.
+- Total validation: **27/27 Passed**.
+- Service Policy Approval and Publication, Policy Integrity, Registration and Email Verification, Privacy and Access Control, Backup and Recovery, and Regression Validation passed.
+- `COMMUNICATION_ENABLED=true`, `COLLABORATION_ENABLED=true`, `MODERATION_ENABLED=true`, `PUBLIC_BETA_ENABLED=true` and `BETA_FEEDBACK_ENABLED=true` are reported enabled.
+- `APP_VERSION=0.9.0` application and restart success were not included in the operator confirmation and are not claimed here.
+- `POLICIES_READY` and `REGISTRATION_ENABLED` were not included in the operator confirmation and are not claimed enabled. No independent legal review, security audit, accessibility certification or automated test result is inferred. Git commit, tag and push remain operator-controlled actions.
+
+## [0.8.0] - Security & Performance (release readiness completed)
+
+- Hardened authentication, session and token lifecycle, signed CSRF and local redirects; safe HTTPS Markdown links.
+- Bounded HTTP bodies, password and image processing, file upload attempts, private stream delivery and static caching.
+- Nine additive indexes in revision `0013_security_performance`, reduced repeated lookups, bounded DB pool settings and uncached pool-timeout response.
+- Jittered resilient polling; read-only administrator security and worker metrics page in four locales.
+- Read-only preflight, bounded expired-authentication cleanup and deployment/recovery documentation.
+- The operator reports DB Migration `0013_security_performance` applied and application startup passed. No new external dependency or runtime service was introduced.
+
+### Validation
+
+- Final implementation completed.
+- Manual browser validation `VAL-001` through `VAL-024`: **24/24 Passed**.
+- Operational validation `OPS-001` through `OPS-005`: **5/5 Passed**.
+- Total validation: **29/29 Passed**.
+- Security validation, performance validation, backup and recovery validation, and regression validation passed.
+- `COMMUNICATION_ENABLED=true`, `COLLABORATION_ENABLED=true` and `MODERATION_ENABLED=true` are reported enabled.
+- `APP_VERSION=0.8.0` application and restart success were not included in the operator confirmation and are not claimed here.
+- No performance measurement values, independent security audit result or automated test result is inferred. Git commit, tag and push remain operator-controlled actions.
+
+## [0.7.0] - Administration & Moderation (release readiness completed)
+
+- Human-reviewed reports for public developer profiles, projects, organizations and releases, plus existing Communication content; bounded selected evidence and a four-state case workflow.
+- Explicit moderation RBAC, reversible public-content restrictions, protected owner-hidden state, warnings and account suspension/reinstatement, audit and personal history.
+- Staff dashboard, search/filter/pagination, read-only external flags and audited database intake settings with a maximum of ten reports per member per hour.
+- Additive revision `0012_administration_moderation`; four locales; test sources and manual browser validation procedures.
+- Revision `0012_administration_moderation` is reported applied by the operator; no new dependencies or runtime services were introduced.
+
+### Validation
+
+- Final implementation completed and static syntax validation passed.
+- Application startup passed.
+- Manual browser validation `VAL-001` through `VAL-020`: **20/20 Passed**.
+- Regression validation passed.
+- `COMMUNICATION_ENABLED=true`, `COLLABORATION_ENABLED=true` and `MODERATION_ENABLED=true` are reported enabled.
+- `APP_VERSION=0.7.0` application and restart success were not included in the operator confirmation and are not claimed here.
+- Git commit, tag and push remain operator-controlled actions.
+
+## [0.6.0] - Organization & Collaboration (release readiness completed)
+
+- Organization profiles, invitations, member roles and teams; explicit organization-owned projects distinct from affiliation.
+- Consent-based project ownership transfers preserve project IDs and URL namespaces; direct collaborator and team roles use shared server-side access checks across project, media, release and Communication paths.
+- Invitation notifications, preferences, directory and member pagination, administrator-only organization audit history, and four-locale interfaces.
+- Additive revision `0011_collaboration_finalize` extends the already-applied 0010 schema; existing revisions are unchanged. The operator reports the revision applied and application startup passed.
+
+### Validation
+
+- Final implementation completed and static syntax validation passed.
+- Operator-reported manual browser validation passed for 14/14 cases.
+- `APP_VERSION=0.6.0`, `COMMUNICATION_ENABLED=true` and `COLLABORATION_ENABLED=true` are applied in the operator environment.
+- Release readiness is complete. Git commit, tag and push remain operator-controlled actions.
+
+## [0.5.0] - Communication
 
 ### Added
 

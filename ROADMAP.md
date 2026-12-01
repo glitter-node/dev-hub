@@ -8,15 +8,36 @@ The milestones follow [PHILOSOPHY.md](PHILOSOPHY.md). Each feature should help p
 | v0.2.0 | Developer & Project | Express yourself and create | Completed |
 | v0.3.0 | Discovery & Social | Discover and connect | Completed |
 | v0.4.0 | Release Management | Create and share | Completed |
-| v0.5.0 | Communication | Connect and learn | Source implemented; operator validation and final approval pending |
-| v0.6.0 | Organization & Collaboration | Build together | Planned |
-| v0.7.0 | Administration & Moderation | Respect each other | Planned |
-| v0.8.0 | Security & Performance | Develop with confidence | Planned |
-| v0.9.0 | Public Beta | Open to everyone | Planned |
-| v1.0.0 | Production | Develop with passion and grow together | Planned |
+| v0.5.0 | Communication | Connect and learn | Completed |
+| v0.6.0 | Organization & Collaboration | Build together | Release readiness completed; operator validation passed |
+| v0.7.0 | Administration & Moderation | Respect each other | Release readiness completed; operator validation passed |
+| v0.8.0 | Security & Performance | Develop with confidence | Release readiness completed; operator validation passed |
+| v0.9.0 | Public Beta | Open to everyone | Release readiness completed; operator validation passed |
+| v1.0.0 | Production | Develop with passion and grow together | Development completed; operator validation reported passed; Git release unconfirmed |
+
+All ten planned development milestones, v0.1.0 through v1.0.0, are complete. Further work moves to production service operation, maintenance, security updates, accessibility and continuous improvement. Development completion is distinct from the Git release state.
 
 Before scoping a later version, read the philosophy, validate value for creators and visitors, protect privacy and independent participation, and document the operational cost. Keep basic safety and authorization in each milestone rather than deferring them to a later security release.
 
-## v0.6.0 Organization & Collaboration entry conditions
+## v0.6.0 Organization & Collaboration
 
-Begin v0.6.0 planning only after the administrator has completed the v0.5.0 Communication schema comparison, real-browser validation, security and CSP review, and final release approval. Preserve the v0.5.0 privacy boundary for direct messages, complete any reported Communication regressions, and document the user value, ownership model, authorization rules, migration plan, and operational cost before implementation.
+The milestone provides organizations, consent-based ownership transfer, teams, direct and team project grants, private collaboration access, invitation notifications, organization activity and member pagination while preserving project URLs, ownership boundaries and private storage controls. The operator reports revision `0011_collaboration_finalize` applied, `COMMUNICATION_ENABLED=true`, `COLLABORATION_ENABLED=true`, `APP_VERSION=0.6.0`, application startup passed, and all 14 manual browser validation cases passed.
+
+See [implementation scope](docs/collaboration.md), [implementation report](docs/v0.6.0-implementation-report.md) and [manual validation](docs/v0.6.0-manual-browser-validation.md). The next development milestone is **v0.7.0 — Administration & Moderation**.
+
+
+## v0.7.0 Administration & Moderation
+
+Human-reviewed reporting, separate moderator and administrator permissions, reversible content restrictions, account actions, audit history, member-facing report status and bounded reporting policy are implemented. The operator reports revision `0012_administration_moderation` applied, application startup passed, `VAL-001` through `VAL-020` passed 20/20, regression validation passed, and Communication, Collaboration and Moderation enabled. `APP_VERSION=0.7.0` application and restart success were not included in the operator confirmation and remain unconfirmed. See [scope](docs/moderation.md), [implementation report](docs/v0.7.0-implementation-report.md) and [manual validation](docs/v0.7.0-manual-browser-validation.md). The next development milestone is **v0.8.0 — Security & Performance**.
+
+## v0.8.0 Security & Performance
+
+Authentication, sessions, token replay controls, request/file limits, safe redirects and Markdown, DB indexes and pool behavior, polling, worker-local metrics and maintenance tools are implemented. The operator reports revision `0013_security_performance` applied, application startup passed, total validation 29/29 passed, security/performance/backup-recovery/regression validation passed, and the three prior feature gates enabled. `APP_VERSION=0.8.0` application and restart success were not included in the operator confirmation and remain unconfirmed. See [scope](docs/security-performance.md), [implementation report](docs/v0.8.0-implementation-report.md) and [manual validation](docs/v0.8.0-manual-browser-validation.md). The next development milestone is **v0.9.0 — Public Beta**.
+
+## v0.9.0 Public Beta
+
+Optional onboarding, public guidance, operator-approved versioned policies and consent history, private feedback, dedicated staff review permissions, and readiness checks are implemented. The operator reports revision `0014_public_beta` applied, application startup passed, total validation 27/27 passed, service policy publication, policy integrity, registration/email verification, privacy/access control, backup/recovery and regression validation passed, and the four current feature gates enabled. `POLICIES_READY` and `REGISTRATION_ENABLED` were not included in the operator confirmation and remain unconfirmed. `APP_VERSION=0.9.0` application and restart success were not included in the confirmation. See [scope](docs/public-beta.md), [implementation report](docs/v0.9.0-implementation-report.md) and [validation](docs/v0.9.0-manual-browser-validation.md). The next and final development milestone is **v1.0.0 — Production**.
+
+## v1.0.0 Production
+
+The final planned milestone adds explicit production readiness, pinned approved policy bytes, localized service notices/status and maintenance, privacy request workflow, operator-controlled retention and backup verification, and operational runbooks without expanding external dependencies. The operator reports revision `0015_production` applied, 26/26 browser checks passed, 8/8 operational checks passed, security and production preflights passed, and the approved production configuration active. The production startup log was not supplied with this confirmation. See [design](docs/production.md), [runbook](docs/production-operations.md), [report](docs/v1.0.0-implementation-report.md) and [checklist](docs/v1.0.0-manual-browser-validation.md). Continuing maintenance, accessibility, security and service improvements remain necessary after 1.0.0; no next numbered milestone is presumed.

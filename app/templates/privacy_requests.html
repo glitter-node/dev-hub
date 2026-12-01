@@ -1,0 +1,12 @@
+{% extends 'layout.html' %}
+{% block content %}
+<header class="page-header"><h1>{{ words.production_privacy }}</h1>{% include 'dashboard_nav.html' %}</header>
+<section class="card"><p>{{ words.production_privacy_scope }}</p><p>{{ words.production_privacy_warning }}</p>{% if settings.service_policies_enabled %}<p><a href="/policies/privacy">{{ words.beta_privacy }}</a></p>{% endif %}</section>
+{% if privacy_item is defined %}
+<section class="card"><p><a href="/dashboard/privacy">{{ words.production_latest }}</a></p>{% include 'privacy_item.html' %}
+{% if privacy_item.status in ('open','in_review') %}<form method="post" action="/dashboard/privacy/{{ privacy_item.id }}/withdraw"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="revision" value="{{ privacy_item.revision }}"><p>{{ words.production_withdraw_warning }}</p><button class="button button-secondary" type="submit">{{ words.production_withdraw }}</button></form>{% endif %}</section>
+{% else %}
+<section class="card">{% if settings.privacy_requests_enabled %}<h2>{{ words.production_new_request }}</h2><form method="post" action="/dashboard/privacy" class="editor-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>{{ words.beta_category }}<select name="kind" required>{% for kind in privacy_kinds %}<option value="{{ kind }}">{{ words['production_kind_' ~ kind] }}</option>{% endfor %}</select></label><label>{{ words.production_description }}<textarea name="body" rows="6" maxlength="2000" required></textarea></label><button type="submit" class="button button-primary">{{ words.submit }}</button></form>{% else %}<p>{{ words.production_privacy_closed }}</p>{% endif %}</section>
+<section class="card"><h2>{{ words.production_latest }}</h2>{% include 'privacy_rows.html' %}</section>
+{% endif %}
+{% endblock %}

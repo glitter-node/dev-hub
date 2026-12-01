@@ -1,0 +1,4 @@
+{% from 'components.html' import utc_time with context %}
+<h2>#{{ privacy_item.id }} · {{ words['production_kind_' ~ privacy_item.kind] }}</h2>
+<p>{{ words['production_request_' ~ privacy_item.status] }} · {{ utc_time(privacy_item.created_at) }}</p>
+{% if privacy_item.text_cleared_at %}<p>{{ words.production_cleared }} · {{ utc_time(privacy_item.text_cleared_at) }}</p>{% else %}<h3>{{ words.production_description }}</h3><p class="preserve-lines">{{ privacy_item.body }}</p><h3>{{ words.beta_response }}</h3><p class="preserve-lines">{{ privacy_item.response or words.beta_no_response }}</p>{% endif %}

@@ -7,6 +7,7 @@ import stat
 from pathlib import Path
 
 from fastapi import HTTPException
+from starlette.concurrency import run_in_threadpool
 
 logger = logging.getLogger(__name__)
 
@@ -14,13 +15,14 @@ KEY = re.compile(r"[0-9a-f]{48}\Z")
 EXTENSIONS = {".zip": ("application/zip", b"PK\x03\x04"), ".tar.gz": ("application/gzip", b"\x1f\x8b"), ".tgz": ("application/gzip", b"\x1f\x8b"), ".pdf": ("application/pdf", b"%PDF-"), ".txt": ("text/plain", None)}
 
 
-def storage_root(settings):
+def storage_root(settings, create=True):
     root = settings.release_storage_dir
     static = Path(__file__).resolve().parents[1] / "static"
     try:
         if (settings.app_env == "production" and not root.is_absolute()) or root.resolve().is_relative_to(static.resolve()) or any(part.is_symlink() for part in (root, *root.parents)):
             raise HTTPException(503, "release_storage_failed")
-        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if create:
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not root.is_dir() or root.is_symlink() or root.stat().st_mode & 0o022:
             raise OSError("Unsafe release storage")
     except (OSError, RuntimeError) as exc:
@@ -28,20 +30,21 @@ def storage_root(settings):
     return root
 
 
-def open_shard(settings, key):
+def open_shard(settings, key, create=True):
     if KEY.fullmatch(str(key or "")) is None:
         raise HTTPException(404, "not_found")
-    root = storage_root(settings)
+    root = storage_root(settings, create)
     root_fd = None
     shard_fd = None
     try:
         root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         if os.fstat(root_fd).st_mode & 0o022:
             raise OSError("Unsafe release storage")
-        try:
-            os.mkdir(key[:2], mode=0o700, dir_fd=root_fd)
-        except FileExistsError:
-            pass
+        if create:
+            try:
+                os.mkdir(key[:2], mode=0o700, dir_fd=root_fd)
+            except FileExistsError:
+                pass
         shard_fd = os.open(key[:2], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
         if os.fstat(shard_fd).st_mode & 0o022:
             raise OSError("Unsafe release shard")
@@ -66,6 +69,10 @@ def validate_upload_name(name, mime, settings):
 
 
 async def store_upload(settings, upload):
+    return await run_in_threadpool(store_upload_sync, settings, upload)
+
+
+def store_upload_sync(settings, upload):
     name, extension = validate_upload_name(upload.filename, upload.content_type, settings)
     key = secrets.token_hex(24)
     temporary = f".{key}.part"
@@ -79,7 +86,7 @@ async def store_upload(settings, upload):
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=shard_fd)
         with os.fdopen(descriptor, "wb") as stream:
             descriptor = None
-            while chunk := await upload.read(65536):
+            while chunk := upload.file.read(65536):
                 size += len(chunk)
                 if size > settings.release_asset_max_bytes:
                     raise HTTPException(413, "release_file_too_large")
@@ -122,9 +129,9 @@ async def store_upload(settings, upload):
 def open_file(settings, key):
     descriptor = None
     try:
-        shard_fd = open_shard(settings, key)
+        shard_fd = open_shard(settings, key, create=False)
         try:
-            descriptor = os.open(key, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=shard_fd)
+            descriptor = os.open(key, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=shard_fd)
         finally:
             os.close(shard_fd)
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):

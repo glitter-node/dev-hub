@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from sqlalchemy import select
 
+from app.core.collaboration import can_view_project, delegated, public_filter
 from app.core.models import Project, Release, User
 
 VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?\Z")
@@ -57,15 +58,21 @@ def latest_releases(items):
 
 
 def public_release_query():
-    return select(Release).join(Project, Project.id == Release.project_id).join(User, User.id == Project.owner_id).where(Release.status.in_(("published", "archived")), Release.visibility == "public", Release.restricted.is_(False), Project.visibility == "public", User.status == "active")
+    return select(Release).join(Project, Project.id == Release.project_id).join(User, User.id == Project.owner_id).where(Release.status.in_(("published", "archived")), Release.visibility == "public", Release.restricted.is_(False), public_filter())
 
 
-def may_view(release, project, viewer, is_admin=False):
+def may_view(release, project, viewer, is_admin=False, db=None, settings=None):
     if project is None or release is None or release.project_id != project.id:
         return False
-    if is_admin or viewer is not None and viewer.id == project.owner_id:
+    if is_admin:
         return True
-    return project.visibility == "public" and project.owner.status == "active" and release.visibility == "public" and release.status in {"published", "archived"} and not release.restricted
+    user_id = getattr(viewer, "id", None)
+    if db is None:
+        raise ValueError("Database authorization context required")
+    if delegated(db, settings, project, user_id, "release_manager"):
+        return True
+    visible = can_view_project(db, settings, project, user_id)
+    return visible and release.visibility == "public" and release.status in {"published", "archived"} and not release.restricted
 
 
 def external_url(value):
@@ -81,20 +88,37 @@ def external_url(value):
     return value
 
 
+def inline_text(value):
+    return re.sub(r"\*\*([^*\n]+)\*\*", r"<strong>\1</strong>", html.escape(value))
+
+
+def inline_notes(value):
+    output = []
+    cursor = 0
+    for match in LINK.finditer(value):
+        output.append(inline_text(value[cursor:match.start()]))
+        try:
+            url = external_url(match.group(2))
+        except HTTPException:
+            output.append(inline_text(match.group(0)))
+        else:
+            output.append(f'<a href="{html.escape(url, quote=True)}" rel="noopener noreferrer" target="_blank">{inline_text(match.group(1))}</a>')
+        cursor = match.end()
+    output.append(inline_text(value[cursor:]))
+    return "".join(output)
+
+
 def render_notes(value):
     lines = []
     for raw in str(value or "").splitlines():
-        escaped = html.escape(raw)
-        escaped = re.sub(r"\*\*([^*\n]+)\*\*", r"<strong>\1</strong>", escaped)
-        escaped = LINK.sub(lambda match: f'<a href="{html.escape(match.group(2), quote=True)}" rel="noopener noreferrer" target="_blank">{match.group(1)}</a>', escaped)
-        if escaped.startswith("### "):
-            lines.append(f"<h3>{escaped[4:]}</h3>")
-        elif escaped.startswith("## "):
-            lines.append(f"<h2>{escaped[3:]}</h2>")
-        elif escaped.startswith("# "):
-            lines.append(f"<h2>{escaped[2:]}</h2>")
-        elif escaped.startswith("- "):
-            lines.append(f"<p class=\"release-bullet\">• {escaped[2:]}</p>")
-        elif escaped:
-            lines.append(f"<p>{escaped}</p>")
+        if raw.startswith("### "):
+            lines.append(f"<h3>{inline_notes(raw[4:])}</h3>")
+        elif raw.startswith("## "):
+            lines.append(f"<h2>{inline_notes(raw[3:])}</h2>")
+        elif raw.startswith("# "):
+            lines.append(f"<h2>{inline_notes(raw[2:])}</h2>")
+        elif raw.startswith("- "):
+            lines.append(f'<p class="release-bullet">• {inline_notes(raw[2:])}</p>')
+        elif raw:
+            lines.append(f"<p>{inline_notes(raw)}</p>")
     return "\n".join(lines)

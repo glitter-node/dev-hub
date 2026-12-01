@@ -52,7 +52,7 @@ def encode_image(data: bytes, declared_mime: str | None, max_pixels: int, max_di
         raise HTTPException(422, "media_invalid") from exc
 
 
-def media_root(settings) -> Path:
+def media_root(settings, create=True) -> Path:
     root = settings.media_storage_dir
     try:
         if settings.app_env == "production" and not root.is_absolute():
@@ -62,7 +62,8 @@ def media_root(settings) -> Path:
             raise HTTPException(503, "media_storage_failed")
         if any(part.is_symlink() for part in (root, *root.parents)):
             raise HTTPException(503, "media_storage_failed")
-        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if create:
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not root.is_dir() or root.is_symlink() or root.stat().st_mode & 0o022:
             raise HTTPException(503, "media_storage_failed")
     except OSError as exc:
@@ -70,15 +71,16 @@ def media_root(settings) -> Path:
     return root
 
 
-def media_path(settings, key: str) -> Path:
+def media_path(settings, key: str, create=True) -> Path:
     if KEY_PATTERN.fullmatch(key) is None:
         raise HTTPException(404, "not_found")
-    root = media_root(settings)
+    root = media_root(settings, create)
     shard = root / key[:2]
     try:
         if shard.is_symlink():
             raise HTTPException(503, "media_storage_failed")
-        shard.mkdir(mode=0o700, exist_ok=True)
+        if create:
+            shard.mkdir(mode=0o700, exist_ok=True)
         if not shard.is_dir() or shard.is_symlink() or shard.stat().st_mode & 0o022:
             raise HTTPException(503, "media_storage_failed")
     except OSError as exc:
@@ -112,11 +114,11 @@ def write_media(settings, data: bytes) -> str:
 
 
 def open_media(settings, key: str):
-    path = media_path(settings, key)
+    path = media_path(settings, key, create=False)
     try:
         shard_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=shard_fd)
+            descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=shard_fd)
         finally:
             os.close(shard_fd)
         try:

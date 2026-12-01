@@ -1,0 +1,12 @@
+{% extends 'admin_layout.html' %}
+{% block admin_content %}
+<header class="page-header"><h1>{{ words.production_operations }}</h1><p>{{ words.production_checks_scope }}</p></header>
+<section class="card"><h2>{{ words.production_status }}</h2>
+  <dl><dt>{{ words.production_version }}</dt><dd>{{ settings.app_version }}</dd><dt>{{ words.production_mode }}</dt><dd>{{ words.beta_available if settings.production_enabled else words.beta_unavailable }}</dd><dt>{{ words.production_maintenance }}</dt><dd>{{ words.beta_available if settings.maintenance_mode else words.beta_unavailable }}</dd><dt>{{ words.production_retention }}</dt><dd>{{ settings.privacy_request_retention_days if settings.privacy_request_retention_days else words.beta_unavailable }}</dd></dl>
+  <p>{{ words.production_operator_config }}</p>
+  <div class="table-wrap"><table class="admin-table"><thead><tr><th scope="col">{{ words.production_check }}</th><th scope="col">{{ words.beta_status }}</th></tr></thead><tbody>{% for key, value in production_checks.items() %}<tr><th scope="row">{{ words.get('production_check_' ~ key, key) }}</th><td>{{ words.production_pass if value else words.production_pending }}</td></tr>{% endfor %}</tbody></table></div>
+  <p>{{ words.production_external_review }}</p>
+</section>
+<section class="card"><h2>{{ words.production_notice }}</h2>{% if service_notice %}<p class="preserve-lines">{{ service_notice[locale] }}</p>{% else %}<p>{{ words.beta_unavailable }}</p>{% endif %}</section>
+<p><a href="/admin/security">{{ words.security_ops_title }}</a> · <a href="/status">{{ words.production_status }}</a>{% if privacy_operator %} · <a href="/admin/privacy">{{ words.production_privacy }}</a>{% endif %}</p>
+{% endblock %}

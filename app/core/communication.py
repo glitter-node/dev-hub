@@ -2,6 +2,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
+from app.core.collaboration import can_view_project, delegated
 from app.core.models import CommunicationPreference, DeveloperFollow, DirectConversationParticipant, Project, Release, User, UserBlock
 from app.core.security import limit_request
 from app.core.web import current_user
@@ -19,9 +20,10 @@ def require_member(request, db, settings):
     return user
 
 
-def project_access(db, project_id, viewer):
-    project = db.scalar(select(Project).options(selectinload(Project.owner)).where(Project.id == project_id))
-    if project is None or project.owner_id != getattr(viewer, "id", None) and (project.visibility != "public" or project.owner.status != "active"):
+def project_access(db, project_id, viewer, settings=None, lock=False):
+    query = select(Project).options(selectinload(Project.owner)).where(Project.id == project_id)
+    project = db.scalar(query.with_for_update().execution_options(populate_existing=True) if lock else query)
+    if not can_view_project(db, settings, project, getattr(viewer,"id",None),lock):
         raise HTTPException(404, "not_found")
     return project
 
@@ -31,12 +33,16 @@ def require_project_writable(project):
         raise HTTPException(409, "communication_project_read_only")
 
 
-def release_access(db, release_id, viewer, write=False):
+def release_access(db, release_id, viewer, write=False, settings=None):
     release = db.get(Release, release_id)
     if release is None:
         raise HTTPException(404, "not_found")
-    project = project_access(db, release.project_id, viewer)
-    if release.status == "draft" or release.restricted or release.visibility != "public" and project.owner_id != getattr(viewer, "id", None):
+    project = project_access(db, release.project_id, viewer, settings, write)
+    if write:
+        release = db.get(Release,release_id,with_for_update=True,populate_existing=True)
+        if release is None or release.project_id != project.id:
+            raise HTTPException(404,"not_found")
+    if (not (settings and settings.collaboration_enabled) and (project.visibility != "public" or release.visibility != "public")) or release.status == "draft" or release.restricted or release.visibility != "public" and not delegated(db,settings,project,getattr(viewer,"id",None),"release_manager",write):
         raise HTTPException(404, "not_found")
     if write and release.status != "published":
         raise HTTPException(409, "release_invalid_transition")

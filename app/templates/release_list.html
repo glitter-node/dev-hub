@@ -1,7 +1,7 @@
 {% extends 'layout.html' %}
 {% from 'project_cards.html' import pagination with context %}
 {% block content %}
-<header class="page-header"><p><a href="{{ '/dashboard/projects/' ~ project.id if owner_view else '/projects/' ~ project.owner.username ~ '/' ~ project.slug }}">{{ project.name }}</a></p><h1>{{ words.releases }}</h1>{% if owner_view %}{% include 'dashboard_nav.html' %}{% endif %}</header>
+<header class="page-header"><p><a href="{{ ('/dashboard/projects/' ~ project.id if 'manage' in project_permissions else '/collaboration/projects/' ~ project.id) if owner_view else '/projects/' ~ project.owner.username ~ '/' ~ project.slug }}">{{ project.name }}</a></p><h1>{{ words.releases }}</h1>{% if owner_view %}{% include 'dashboard_nav.html' %}{% endif %}</header>
 {% if owner_view %}<p><a class="button button-primary" href="/dashboard/projects/{{ project.id }}/releases/create">{{ words.release_create }}</a></p>{% endif %}
 {% if owner_view %}<p class="card-meta">{{ words.release_downloads }}: {{ total_downloads }}</p>{% endif %}
 {% if latest_stable or latest_prerelease %}<div class="release-highlights">{% if latest_stable %}<p>{{ words.latest_stable }}: <a href="/projects/{{ project.owner.username }}/{{ project.slug }}/releases/{{ latest_stable.id }}">{{ latest_stable.version }}</a></p>{% endif %}{% if latest_prerelease %}<p>{{ words.latest_prerelease }}: <a href="/projects/{{ project.owner.username }}/{{ project.slug }}/releases/{{ latest_prerelease.id }}">{{ latest_prerelease.version }}</a></p>{% endif %}</div>{% endif %}
