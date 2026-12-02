@@ -8,6 +8,10 @@ Glitter DevHub is **For Everyone Who Develops**.
 
 **Develop with Passion. Grow Together.**
 
+## Public repository disclosure and licensing
+
+Keep public documentation free of credentials, private keys, tokens, cookies, member data, unredacted private logs, private backups and unnecessary environment identifiers. Use the public-information rules in [docs/public-disclosure-policy.md](docs/public-disclosure-policy.md) and keep security reporting guidance in [SECURITY.md](SECURITY.md). Preserve the standard MIT text in [LICENSE](LICENSE); use [LICENSE_SCOPE.md](LICENSE_SCOPE.md) to explain project-owned historical source scope without relicensing third-party material, member content or branding.
+
 Center people, including newcomers, professionals, hobbyists, visitors, independent developers, organizations, and creators of unfinished, experimental, open-source, or commercial work.
 
 Respect privacy, ownership, creative freedom, autonomy, accessibility, and independence.

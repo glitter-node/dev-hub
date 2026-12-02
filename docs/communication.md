@@ -51,9 +51,9 @@ The feature gate defaults to false in source; `.env.example` is a deployment exa
 The administrator first makes and verifies a database backup and independent media and release storage backups using the established production backup procedure. Revision 0009 was historically reported applied, while a later report states 0015 applied; the current live revision is Not Verified here. The administrator still verifies the live schema and DB-001 behavior before changing the Communication gate. A new installation must pass the independent fresh-install review in [database schema review](audit/database-schema-review.md) before any operator-controlled migration attempt. The historical upgrade command for an approved, backed-up environment was:
 
 ```bash
-cd /volume1/glitter/dev-hub
+cd <PROJECT_ROOT>
 set -a
-. /volume1/hwi/config/env/dev-hub/.env
+. <PRIVATE_CONFIG_DIR>/.env
 set +a
 ./venv/bin/alembic upgrade head
 ```

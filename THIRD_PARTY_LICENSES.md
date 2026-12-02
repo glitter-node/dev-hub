@@ -1,6 +1,6 @@
 # Third-party licenses and rights
 
-Glitter DevHub is published by Glitter.kr under the [MIT License](LICENSE) for its own source and documentation. External components retain their own licenses and copyright notices. The MIT grant does not apply to member content, separately owned assets, personal data, deployment secrets, or Glitter.kr branding.
+Glitter DevHub is published by Glitter.kr under the [MIT License](LICENSE) for its own source and documentation. The historical source scope is described in [LICENSE_SCOPE.md](LICENSE_SCOPE.md). External components retain their own licenses and copyright notices. The MIT grant does not apply to member content, separately owned assets, personal data, deployment secrets, or Glitter.kr branding.
 
 ## Python dependencies
 

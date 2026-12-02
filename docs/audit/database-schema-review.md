@@ -237,7 +237,7 @@ Before any manifest decision, the operator must prepare a **new** isolated Candi
 
 ## Source-3 Bootstrap acceptance — Unreleased
 
-The operator approved the recorded Source-3 physical profile and executed the guarded Bootstrap on `devhub_validation_bootstrap`. The private RO result records 56 application tables, 375 application columns, 118 exact required system seed rows, Alembic `0015_production`, the historical `social_activities` UNIQUE/FK names and zero unexpected native objects. The Bootstrap used the unchanged migration chain and its injected-connection handoff; the target was isolated and no production database was accessed.
+The operator approved the recorded Source-3 physical profile and executed the guarded Bootstrap on `<ISOLATED_VALIDATION_TARGET>`. The private RO result records 56 application tables, 375 application columns, 118 exact required system seed rows, Alembic `0015_production`, the historical `social_activities` UNIQUE/FK names and zero unexpected native objects. The Bootstrap used the unchanged migration chain and its injected-connection handoff; the target was isolated and no production database was accessed.
 
 The read-only Comparator cleanup path now preserves its computed status after JSON emission. Rechecking the installed target returned exit 3 for both baseline and model because physical DDL and separate release domains remain explicitly incomplete; both JSON results report zero represented schema differences. This cleanup correction does not change mismatch or unsupported classification. The direct RO verification and Bootstrap's pre/post schema checks are the acceptance evidence for this isolated installation.
 

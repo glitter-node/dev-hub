@@ -4,6 +4,10 @@ The ten planned development milestones from v0.1.0 through v1.0.0 are complete. 
 
 ## Unreleased
 
+- Clarified responsible security disclosure and public-information redaction boundaries.
+- Added the historical MIT license scope for project-owned source in public release tags without changing historical Git contents.
+- Preserved third-party notices, member-content rights, historical audit evidence and unresolved operator-review statuses.
+
 The source HEAD at the start of the original remediation was `4a3bfd0265a4b0126e9d06a433d7cad470da9136`, after the v1.0.0 tag. The prior consistency review used `473cf76557514cf8bfe2745d2a9b69b29c357585`; the current consistency review starts from `a6a0bc666a0fdcbf9d15434e9ace6a8b89872d7e` as its Reviewed Base. Earlier HEAD and pending-approval statements below retain their historical sequence; Source-3 approval and isolated Bootstrap acceptance are recorded in the Changed section.
 
 ### Added

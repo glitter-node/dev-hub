@@ -1,5 +1,37 @@
 # Security
 
+Glitter DevHub welcomes responsible security reports that help protect members, creators and visitors. This document is the public security policy; [docs/public-disclosure-policy.md](docs/public-disclosure-policy.md) explains how security and operational information is redacted in the public repository.
+
+## Security principles
+
+The application uses defense in depth: server-side authentication and authorization, resource ownership and visibility checks, signed session-bound CSRF protection, strict same-origin CSP, safe content rendering, secure session handling, private file delivery, bounded inputs and least-privilege goals. These are source design claims and require the verification boundaries described below.
+
+## Supported versions
+
+The current official release is `v1.0.0`. The repository may contain Unreleased maintenance source after that release. No specific support period, response time or security patch commitment is promised by this document. Operators must distinguish the source version, deployed version, database revision and validation status.
+
+## Reporting vulnerabilities
+
+Do not disclose credentials, private data or immediately actionable exploit details in a public issue. Contact the Glitter.kr maintainers through a private channel and request the currently approved security contact procedure before sending sensitive evidence. This repository does not claim that GitHub Private Vulnerability Reporting is enabled, and it does not publish an unverified email address or alternate reporting endpoint.
+
+Include only the minimum information needed to reproduce the concern: affected source reference, impact summary, safe reproduction context, and any suggested remediation. Remove secrets, personal data, session material and production identifiers. Do not access, alter, download or retain data that does not belong to you.
+
+## Responsible disclosure
+
+Good-faith coordination is encouraged. Allow maintainers reasonable time to acknowledge, investigate and coordinate a public description. Do not publish a vulnerability before coordination when publication could expose members or operators to avoidable harm. This policy does not create a contractual safe harbor, legal immunity or permission to test systems without authorization.
+
+## Verification and limitations
+
+Keep these statuses separate:
+
+- **Static Source Review:** source and documentation inspection without starting the application or contacting production.
+- **Operator Manual Verification:** administrator-provided browser, deployment or operational observations.
+- **Runtime Verification:** evidence from the intended deployed environment.
+- **Dependency Vulnerability Assessment:** version- and artifact-specific advisory review.
+- **Independent Security Review:** assessment by an appropriately independent security professional.
+
+No independent security certification, qualified legal review, complete dependency vulnerability assessment or universal runtime security guarantee is claimed by this repository. Historical operator evidence remains limited to its recorded scope.
+
 Current Source-3 status: the frozen manifest approves the recorded MariaDB 10.11.11, SQLAlchemy 2.1.9 and PyMySQL 1.2.4 profile, and an operator-controlled isolated Bootstrap completed. The pending-approval paragraphs below are historical source-review snapshots. Approval and isolated schema evidence do not verify the deployed source, current production configuration, application/browser behavior, backup restore, or storage. Existing operational findings remain for operator review.
 
 The Unreleased 0015 fresh-install bootstrap is a separate operator tool. Its absolute private URL file and exact target confirmation are required, but they do not certify that a host is nonproduction. The manifest now approves the recorded Source-3 physical profile; each new target still needs operator-confirmed isolation and exact profile checks. Named locks only coordinate cooperating callers; operator-verified empty-schema visibility, least-privilege accounts and isolated recovery remain required. See [the database review](docs/audit/database-schema-review.md#source-3-bootstrap-acceptance--unreleased).
@@ -8,7 +40,7 @@ The final source review requires database-scoped metadata grants and checks that
 
 The Unreleased source-2 baseline reconciles captured installed-schema column order and server defaults. Its changed source hash invalidates any automatic reuse of source-1 Candidate results. Fresh Candidate inspection, independent installed-copy comparison, native object visibility, physical DDL equivalence, origin review and explicit profile approval remain separate security gates. No database was accessed during this source reconciliation.
 
-The approved Source-3 profile was used for an isolated Bootstrap on `devhub_validation_bootstrap`. Read-only evidence records the expected application schema, exact system seed parity, `0015_production`, historical `social_activities` constraint names and zero unexpected native objects. Comparator cleanup now preserves its computed exit status; incomplete physical and release domains remain explicitly reported. This evidence does not establish production deployment or browser security validation.
+The approved Source-3 profile was used for an isolated Bootstrap on `<ISOLATED_VALIDATION_TARGET>`. Read-only evidence records the expected application schema, exact system seed parity, `0015_production`, historical `social_activities` constraint names and zero unexpected native objects. Comparator cleanup now preserves its computed exit status; incomplete physical and release domains remain explicitly reported. This evidence does not establish production deployment or browser security validation.
 
 ## Current audit and reporting status
 
