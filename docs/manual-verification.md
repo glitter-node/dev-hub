@@ -154,3 +154,150 @@ The operator reports `0014_public_beta` applied, Application Startup Passed, `VA
 ## v1.0.0 Production
 
 Use [the Production browser and operational checklist](v1.0.0-manual-browser-validation.md). Begin all cases as Pending Manual Validation. Apply revision `0015_production` with a verified backup before enabling production. Test maintenance in isolation, privacy ownership and staff grants, policy fingerprint and registration gates, retention preview, backup manifest and isolated recovery; confirm public launch separately.
+# Equal Choice and Dynamic Theme UI review
+
+All items below are Pending Manual Validation until the operator records actual browser observations. Check each item in Light, Dark, System and representative Hue values where applicable.
+
+| ID | Operator browser check |
+| --- | --- |
+| UI-001 | Home project and member profile links have equal default emphasis. |
+| UI-002 | No participation path appears selected before interaction. |
+| UI-003 | Service guide navigation, projects and registration links have equal emphasis. |
+| UI-004 | Header sign-in and sign-up links have equal default emphasis. |
+| UI-005 | Sign-in and sign-up form submissions remain functional. |
+| UI-006 | Only the current navigation item has selected styling. |
+| UI-007 | Dropdown default and selected states remain distinct. |
+| UI-008 | Dropdown keyboard controls remain functional. |
+| UI-009 | Select values submit unchanged through GET and POST forms. |
+| UI-010 | Filters reset and preserve submitted values as before. |
+| UI-011 | Technology checkboxes toggle and remain aligned. |
+| UI-012 | Light surfaces and interactions remain legible. |
+| UI-013 | Dark surfaces and interactions remain legible. |
+| UI-014 | System theme follows the operating system preference. |
+| UI-015 | Accent states update across representative Hue values. |
+| UI-016 | Reset restores the configured default Hue. |
+| UI-017 | Theme and Hue persist across navigation and reload. |
+| UI-018 | Hover, focus, active and selected states remain distinct. |
+| UI-019 | Korean text and layout remain readable. |
+| UI-020 | English text and layout remain readable. |
+| UI-021 | Japanese text and layout remain readable. |
+| UI-022 | Simplified Chinese text and layout remain readable. |
+| UI-023 | Tablet and mobile layouts avoid unintended horizontal scrolling. |
+| UI-024 | Zoom and long translations remain usable. |
+| UI-025 | Service guide cards have consistent spacing. |
+| UI-026 | Policy text remains unchanged and readable. |
+| UI-027 | Member and admin action hierarchy remains appropriate. |
+| UI-028 | Destructive actions retain danger meaning and confirmation. |
+| UI-029 | Browser console has no related errors. |
+| UI-030 | No related CSP violations appear. |
+| UI-031 | Native select forms work without JavaScript. |
+| UI-032 | Authentication and form submission regressions are absent. |
+| UI-033 | Updated static resources revalidate as expected. |
+| UI-034 | Text and essential UI contrast meet the intended criteria. |
+| UI-035 | Native select menus and custom dropdowns remain usable near viewport edges and with long lists. |
+
+Select follow-up checks, all Pending Manual Validation:
+
+| ID | Operator browser check |
+| --- | --- |
+| UI-036 | Single Select values, disabled options and required validation work in GET and POST forms. |
+| UI-037 | Keyboard arrows, Home, End, Enter, Space, Escape, Tab and character search work. |
+| UI-038 | Escape cancels navigation; focus returns to the trigger after selection. |
+| UI-039 | Existing input/change listeners and automatic submissions run once. |
+| UI-040 | Form reset, restored and programmatically changed values, and dynamically inserted Select options remain synchronized. |
+| UI-041 | JavaScript disabled or failed initialization leaves native Select usable. |
+| UI-042 | Open menus remain legible across Light, Dark, System and changing Hue. |
+| UI-043 | Mobile touch, zoom, viewport edges and long option lists remain usable. |
+| UI-044 | Long labels in all four languages remain accessible. |
+| UI-045 | Keyboard focus, forced colors, CSP, console and Network remain clear. |
+| UI-046 | Multi-select and optgroup controls, if introduced later or added dynamically, remain native. |
+
+Layout follow-up checks, all Pending Manual Validation. Recheck UI-001 through UI-046 where shared page spacing, filters, pagination, themes or Select menus are involved; retain all historical results.
+
+| ID | Operator browser check |
+| --- | --- |
+| UI-047 | Terms, privacy and community policy panels keep headings, versions, body text and return links aligned without excess side space; approved text and versions remain unchanged. |
+| UI-048 | Home, service guide, authentication, project and member pages retain their intended full, focused or card layouts and equal-choice actions. |
+| UI-049 | Search, technology filters, Custom Select, form actions and reset work at 320, 360, 390, 480, 768, 1024 and 1280 CSS px. |
+| UI-050 | Pagination and administrator role and audit action rows wrap without losing controls or causing page-wide horizontal scrolling. |
+| UI-051 | Project, release, discussion, message and organization content handles long names, links and empty states without clipping. |
+| UI-052 | Administrator tables retain all columns with scrolling confined to their table region on narrow screens. |
+| UI-053 | Header, footer, menus, popovers and modal stay usable at 1440 and 2560 CSS px, under zoom and near viewport edges. |
+| UI-054 | Light, Dark, System, Hue changes and Hue reset preserve layout, readable text, focus and interaction states in all four locales. |
+| UI-055 | Keyboard navigation, form submission and reset, console errors and CSP violations show no related regressions. |
+
+Theme color dropdown follow-up checks. The operator performs these in a real browser; none have been executed in this source review.
+
+| ID | Operator browser check | Status |
+| --- | --- | --- |
+| THEME-001 | Dropdown opens and closes | Pending Operator Verification |
+| THEME-002 | Card heading and internal spacing | Pending Operator Verification |
+| THEME-003 | Accent label and current Hue align | Pending Operator Verification |
+| THEME-004 | Hue slider pointer input | Pending Operator Verification |
+| THEME-005 | Hue value updates during input | Pending Operator Verification |
+| THEME-006 | Primary preview updates | Pending Operator Verification |
+| THEME-007 | Selected preview updates | Pending Operator Verification |
+| THEME-008 | Focus preview updates | Pending Operator Verification |
+| THEME-009 | Previews match live interface tokens | Pending Operator Verification |
+| THEME-010 | Default swatch and Hue value | Pending Operator Verification |
+| THEME-011 | Reset button action | Pending Operator Verification |
+| THEME-012 | Reset synchronizes all theme states | Pending Operator Verification |
+| THEME-013 | Reset leaves other preferences unchanged | Pending Operator Verification |
+| THEME-014 | Light mode | Pending Operator Verification |
+| THEME-015 | Dark mode | Pending Operator Verification |
+| THEME-016 | System mode | Pending Operator Verification |
+| THEME-017 | Operating system theme change | Pending Operator Verification |
+| THEME-018 | Hue survives reload | Pending Operator Verification |
+| THEME-019 | Hue survives navigation | Pending Operator Verification |
+| THEME-020 | Guest theme preference | Pending Operator Verification |
+| THEME-021 | Signed-in theme preference | Pending Operator Verification |
+| THEME-022 | Korean labels and layout | Pending Operator Verification |
+| THEME-023 | English labels and layout | Pending Operator Verification |
+| THEME-024 | Japanese labels and layout | Pending Operator Verification |
+| THEME-025 | Simplified Chinese labels and layout | Pending Operator Verification |
+| THEME-026 | Mobile overflow | Pending Operator Verification |
+| THEME-027 | Zoom and narrow layout | Pending Operator Verification |
+| THEME-028 | Keyboard slider input | Pending Operator Verification |
+| THEME-029 | Escape closes dropdown | Pending Operator Verification |
+| THEME-030 | Outside pointer closes dropdown | Pending Operator Verification |
+| THEME-031 | Focus returns after closing | Pending Operator Verification |
+| THEME-032 | Neutral secondary and navigation buttons | Pending Operator Verification |
+| THEME-033 | Active navigation accent | Pending Operator Verification |
+| THEME-034 | Semantic status colors stay independent | Pending Operator Verification |
+| THEME-035 | Browser console errors | Pending Operator Verification |
+| THEME-036 | CSP violations | Pending Operator Verification |
+| THEME-037 | No request during slider input before commit | Pending Operator Verification |
+| THEME-038 | Other header controls | Pending Operator Verification |
+| THEME-039 | Existing page behavior | Pending Operator Verification |
+| THEME-040 | Updated assets appear in the live service | Pending Operator Verification |
+
+Internationalization follow-up checks. The operator records actual observations in the Result column; all cases remain Pending Operator Verification.
+
+| ID | Procedure | Expected result | Actual result | Status |
+| --- | --- | --- | --- | --- |
+| I18N-001 | Open the home page in ko, en, ja and zh-CN | Core slogan and home text match the selected language | — | Pending Operator Verification |
+| I18N-002 | Open /status in each language | The core slogan and status text match the document language | — | Pending Operator Verification |
+| I18N-003 | Review the Hue control in all four languages | Primary, Selected and Focus sample labels are translated | — | Pending Operator Verification |
+| I18N-004 | Switch Light, Dark and System in each language | Labels stay translated and settings remain usable | — | Pending Operator Verification |
+| I18N-005 | Change language with a custom Hue selected | Hue remains unchanged | — | Pending Operator Verification |
+| I18N-006 | Change theme after selecting a language | Language remains unchanged | — | Pending Operator Verification |
+| I18N-007 | Reload, open a new tab and reopen the browser | Selected language persists under the existing preference policy | — | Pending Operator Verification |
+| I18N-008 | Log in and out with a selected language | The stored member language and guest cookie behave as expected | — | Pending Operator Verification |
+| I18N-009 | Register in each language and inspect the verification email | New profile and email use the chosen language | — | Pending Operator Verification |
+| I18N-010 | Resend verification and reset a password | Email subjects and bodies use the recipient language | — | Pending Operator Verification |
+| I18N-011 | Request an email address change | Confirmation email uses the account language | — | Pending Operator Verification |
+| I18N-012 | Inspect project, member and discovery pages | Labels, filters, empty states and navigation are translated | — | Pending Operator Verification |
+| I18N-013 | Inspect release and authorized file pages | Actions and status labels are translated while technical identifiers remain stable | — | Pending Operator Verification |
+| I18N-014 | Inspect discussions and comments | UI messages are translated and member content is untouched | — | Pending Operator Verification |
+| I18N-015 | Inspect messages and notifications, including a newly polled message | Labels and live timestamp use the document locale and browser time zone | — | Pending Operator Verification |
+| I18N-016 | Inspect organization and collaboration pages | Actions, roles and invitations use the selected language | — | Pending Operator Verification |
+| I18N-017 | Inspect administrator pages with appropriate access | Menus, forms, audit controls and pagination are translated | — | Pending Operator Verification |
+| I18N-018 | Trigger ordinary form validation errors | Visible errors match the selected language | — | Pending Operator Verification |
+| I18N-019 | Open 403, 404 and 500 pages where safely available | User-facing error pages and html lang match the selected language | — | Pending Operator Verification |
+| I18N-020 | Inspect success and failure notices | Visible notices are translated and no internal key is shown | — | Pending Operator Verification |
+| I18N-021 | Inspect dates, counts, percentages and byte sizes | Display conventions remain readable without changing stored data | — | Pending Operator Verification |
+| I18N-022 | Inspect mobile and zoomed layouts in all languages | Long labels wrap without clipping or lost controls | — | Pending Operator Verification |
+| I18N-023 | Navigate with keyboard and screen reader | Accessible names and document lang match the selected language | — | Pending Operator Verification |
+| I18N-024 | Open browser Console and Network panels | No related JavaScript, resource or CSP errors appear | — | Pending Operator Verification |
+| I18N-025 | Inspect approved policy pages in all languages | Approved policy bytes and versions remain unchanged | — | Pending Operator Verification |
+| I18N-026 | Confirm the operator-controlled reload after source update | New catalog entries appear in the running service | — | Pending Operator Verification |

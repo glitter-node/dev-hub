@@ -728,8 +728,10 @@ def create_app(settings=None):
             or path.startswith(("/developers/", "/projects/", "/categories/", "/technologies/", "/organizations/", "/collaboration/"))
             or path.startswith(("/mailer", "/scan", "/admin", "/settings", "/dashboard", "/messages", "/notifications", "/communication", "/release-assets", "/login", "/register", "/verify-email", "/verify-new-email", "/reset-password", "/forgot-password", "/beta", "/policies"))
         ):
+            browser_page = "text/html" in request.headers.get("accept", "").lower() and not (path in {"/api", "/static", "/media"} or path.startswith(("/api/", "/static/", "/media/")))
+            message = CATALOG[locale_for(request, settings)]["page_not_found"] if browser_page else "Not Found"
             return PlainTextResponse(
-                "Not Found",
+                message,
                 status_code=404,
                 headers={"Cache-Control": "no-store"},
             )
@@ -742,7 +744,8 @@ def create_app(settings=None):
     @app.exception_handler(DatabasePoolTimeout)
     async def pool_timeout_handler(request: Request, _exc):
         logger.warning("Database pool wait timed out")
-        return PlainTextResponse("Service temporarily unavailable", status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "5"})
+        words = CATALOG[locale_for(request, settings)]
+        return PlainTextResponse(words["service_temporarily_unavailable"], status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "5"})
 
     @app.exception_handler(Exception)
     async def custom_500_handler(request: Request, exc: Exception):
@@ -754,10 +757,8 @@ def create_app(settings=None):
 
         accepts = request.headers.get("accept", "").lower()
         if "text/html" in accepts:
-            locale = request.cookies.get("devhub_locale", "en")
-            if locale not in LANGUAGES:
-                locale = "en"
-            words = CATALOG.get(locale, CATALOG["en"])
+            locale = locale_for(request, settings)
+            words = CATALOG[locale]
             title = html_lib.escape(str(words.get("error", "Error")))
             message = html_lib.escape(str(words.get("request_failed", "Request failed")))
             retry = html_lib.escape(str(words.get("retry", "Try again")))

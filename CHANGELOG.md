@@ -17,6 +17,12 @@ The source HEAD at the start of the original remediation was `4a3bfd0265a4b0126e
 
 ### Changed
 
+- Connected primary actions and selected interaction states to the existing Hue palette while retaining neutral surfaces, soft elevation, semantic status colors and native form controls; browser validation remains pending.
+- Aligned equal discovery and participation links on the home and service guide, localized optional participation messaging in four languages, and improved service guide spacing and policy readability without changing approved policy text.
+- Added a common progressive Select interface for labeled single-select form controls, preserving native form values and fallback; multi-select and option groups remain native pending a separate accessible implementation.
+- Aligned the policy panel with its reading width and allowed pagination, administrator role rows, and search action groups to wrap on narrow screens; existing policy text and form behavior remain unchanged.
+- Refined the shared Hue dropdown with token-based Primary, Selected and Focus previews, a default-color swatch, and a separated reset action; preserved the existing Hue preference route, palette and cache policy.
+- Localized both official slogans and Hue preview labels, removed duplicate catalog keys, preserved registration language for new profiles, localized authentication and account emails, temporary service errors, browser-facing 404 responses and unread counts, and formatted live message timestamps with the document locale.
 - Separated the README's existing-installation Alembic upgrade path from the approved frozen-baseline fresh-install procedure and reconciled current versus historical approval language in installation, security, roadmap and audit documents. No production setting or database was changed.
 - Recorded the approved Source-3 isolated Bootstrap and final RO verification (`0015_production`, 56 application tables, 375 columns, 118 exact system seeds); preserved separate production and browser validation gates.
 - Aligned `social_activities` unique and foreign-key constraint names with the historical `0007` migration and issued unapproved baseline candidate `glitter-mariadb-0015-source-3`; retained Candidate v2 evidence as historical and kept bootstrap and release approval blocked.

@@ -1,3 +1,5 @@
+import './select.js';
+
 document.documentElement.classList.add('has-js');
 const formStateKey = 'devhub_form_state';
 const destination = () => location.pathname + location.search;
@@ -369,6 +371,7 @@ for (const picker of document.querySelectorAll('[data-file-picker]')) {
 }
 
 restoreFormState();
+window.dispatchEvent(new Event('selects-restored'));
 
 const backToTop = document.querySelector('[data-back-to-top]');
 if (backToTop) {

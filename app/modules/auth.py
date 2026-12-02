@@ -14,7 +14,7 @@ from sqlalchemy.orm import selectinload
 from app.core.models import User, UserProfile, UserRole, EmailVerificationToken, PasswordResetToken, EmailChangeToken, AuditLog, utcnow
 from app.core.security import hasher, hash_password, verify_password, issue_session, revoke_sessions, new_token, digest, require_csrf, limit_request, get_session, DUMMY_PASSWORD_HASH, identity_limit_key, local_redirect
 from app.core.theme import stored_theme_hue
-from app.core.web import render
+from app.core.web import CATALOG, locale_for, render
 from app.core.public_beta import matching_policy_form, published_policies, record_acceptance, registration_available
 
 log = logging.getLogger(__name__)
@@ -88,7 +88,7 @@ def setup(templates, settings, factory):
                 except IntegrityError:
                     db.rollback()
                     return page(request, "form.html", {"kind": "register", "error": "account_exists"}, 409)
-                db.add(UserProfile(user_id=user.id, display_name=display_name, terms_version=settings.terms_version, privacy_version=settings.privacy_version, consented_at=utcnow()))
+                db.add(UserProfile(user_id=user.id, display_name=display_name, locale=locale_for(request, settings), terms_version=settings.terms_version, privacy_version=settings.privacy_version, consented_at=utcnow()))
                 db.add(UserRole(user_id=user.id, role_id=1))
                 if published:
                     record_acceptance(db, user.id, published)
@@ -97,7 +97,8 @@ def setup(templates, settings, factory):
                     db.add(EmailVerificationToken(user_id=user.id, token_hash=digest(token), expires_at=utcnow() + timedelta(seconds=settings.auth_verification_ttl_seconds)))
         if token is not None:
             try:
-                send_mail(settings, email, "Verify your Glitter DevHub email", f"Open {settings.base_url}/verify-email?token={quote(token)} and confirm the action.")
+                words = CATALOG[locale_for(request, settings)]
+                send_mail(settings, email, words["mail_verify_subject"], words["mail_verify_body"].format(url=f"{settings.base_url}/verify-email?token={quote(token)}"))
             except Exception as exc:
                 log.error("Verification email delivery failed: %s", type(exc).__name__)
                 return page(request, "form.html", {"kind": "register", "error": "email_failed"}, 503)
@@ -209,6 +210,7 @@ def setup(templates, settings, factory):
         require_csrf(request, form)
         email = str(form.get("email", "")).strip().lower()
         token = None
+        recipient_locale = None
         with factory.begin() as db:
             limit_request(db, f"resend:{client_host(request)}", 5, 3600)
         if len(email) > 254:
@@ -219,10 +221,12 @@ def setup(templates, settings, factory):
             user = db.scalar(select(User).where(User.email == email, User.status == "pending").with_for_update())
             if user:
                 token = new_token()
+                recipient_locale = user.profile.locale if user.profile else None
                 db.add(EmailVerificationToken(user_id=user.id, token_hash=digest(token), expires_at=utcnow() + timedelta(seconds=settings.auth_verification_ttl_seconds)))
         if token is not None:
             try:
-                send_mail(settings, email, "Verify your Glitter DevHub email", f"Open {settings.base_url}/verify-email?token={quote(token)} and confirm the action.")
+                words = CATALOG[recipient_locale] if recipient_locale in CATALOG else CATALOG[locale_for(request, settings)]
+                send_mail(settings, email, words["mail_verify_subject"], words["mail_verify_body"].format(url=f"{settings.base_url}/verify-email?token={quote(token)}"))
             except Exception as exc:
                 log.error("Verification email delivery failed: %s", type(exc).__name__)
         return RedirectResponse("/login?notice=email_requested", 303)
@@ -237,6 +241,7 @@ def setup(templates, settings, factory):
         require_csrf(request, form)
         email = str(form.get("email", "")).strip().lower()
         token = None
+        recipient_locale = None
         with factory.begin() as db:
             limit_request(db, f"reset:{client_host(request)}", 5, 3600)
         if len(email) > 254:
@@ -247,10 +252,12 @@ def setup(templates, settings, factory):
             user = db.scalar(select(User).where(User.email == email, User.status == "active").with_for_update())
             if user:
                 token = new_token()
+                recipient_locale = user.profile.locale if user.profile else None
                 db.add(PasswordResetToken(user_id=user.id, token_hash=digest(token), expires_at=utcnow() + timedelta(seconds=settings.auth_password_reset_ttl_seconds)))
         if token is not None:
             try:
-                send_mail(settings, email, "Reset your Glitter DevHub password", f"Open {settings.base_url}/reset-password?token={quote(token)} and confirm the action.")
+                words = CATALOG[recipient_locale] if recipient_locale in CATALOG else CATALOG[locale_for(request, settings)]
+                send_mail(settings, email, words["mail_reset_subject"], words["mail_reset_body"].format(url=f"{settings.base_url}/reset-password?token={quote(token)}"))
             except Exception as exc:
                 log.error("Password reset email delivery failed: %s", type(exc).__name__)
         return RedirectResponse("/login?notice=email_requested", 303)

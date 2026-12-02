@@ -84,11 +84,11 @@ if (header) {
     const messages = header.querySelector('[data-message-count]');
     if (notification) {
       notification.textContent = String(data.notifications ?? 0);
-      notification.setAttribute('aria-label', `${notification.dataset.unreadLabel} ${notification.textContent}`);
+      notification.setAttribute('aria-label', notification.dataset.unreadTemplate.replace('{count}', notification.textContent));
     }
     if (messages) {
       messages.textContent = String(data.messages ?? 0);
-      messages.setAttribute('aria-label', `${messages.dataset.unreadLabel} ${messages.textContent}`);
+      messages.setAttribute('aria-label', messages.dataset.unreadTemplate.replace('{count}', messages.textContent));
     }
   });
 }
@@ -105,7 +105,17 @@ if (conversation && conversation.dataset.live === 'true') {
       const article = document.createElement('article');
       article.className = 'card';
       const author = document.createElement('p');
-      author.textContent = `${message.sender_id === Number(conversation.dataset.selfId) ? conversation.dataset.selfLabel : conversation.dataset.peerLabel} · ${message.created_at}`;
+      author.textContent = `${message.sender_id === Number(conversation.dataset.selfId) ? conversation.dataset.selfLabel : conversation.dataset.peerLabel} · `;
+      const time = document.createElement('time');
+      time.className = 'utc-time';
+      const timestamp = message.created_at || '';
+      const utcTimestamp = /(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp) ? timestamp : `${timestamp}Z`;
+      time.dateTime = utcTimestamp;
+      const instant = new Date(utcTimestamp);
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      time.textContent = zone && !Number.isNaN(instant.getTime()) ? new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(instant) : timestamp;
+      if (zone) time.title = zone;
+      author.append(time);
       const body = document.createElement('p');
       body.className = 'preserve-lines';
       body.textContent = message.body;

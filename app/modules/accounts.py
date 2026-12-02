@@ -14,7 +14,7 @@ from app.core.moderation import record
 from app.core.pagination import query_integer
 from app.core.models import BetaOnboarding, AuditLog, User, UserSession, UserRole, RolePermission, Permission, EmailChangeToken, EmailVerificationToken, PasswordResetToken, DeveloperFollow, DeveloperProfile, Project, ProjectBookmark, ProjectLike, MediaAsset, utcnow, Role
 from app.core.security import hash_password, require_csrf, revoke_sessions, verify_password, new_token, digest, limit_request, get_session
-from app.core.web import LANGUAGES, current_user, has_permission, render
+from app.core.web import CATALOG, LANGUAGES, current_user, has_permission, locale_for, render
 from app.modules.auth import send_mail
 
 
@@ -124,10 +124,11 @@ def setup(templates, settings, factory):
                 db.execute(update(EmailChangeToken).where(EmailChangeToken.user_id == user.id, EmailChangeToken.consumed_at.is_(None)).values(consumed_at=utcnow()))
                 token = new_token()
                 db.add(EmailChangeToken(user_id=user.id, new_email=email, token_hash=digest(token), expires_at=utcnow() + timedelta(seconds=settings.auth_verification_ttl_seconds)))
-                return token
-        token = await run_in_threadpool(create_request)
+                return token, user.profile.locale if user.profile else None
+        token, recipient_locale = await run_in_threadpool(create_request)
         try:
-            await run_in_threadpool(send_mail, settings, email, "Confirm your Glitter DevHub email change", f"Open {settings.base_url}/verify-new-email?token={quote(token)} and confirm the action.")
+            words = CATALOG[recipient_locale] if recipient_locale in CATALOG else CATALOG[locale_for(request, settings)]
+            await run_in_threadpool(send_mail, settings, email, words["mail_change_subject"], words["mail_change_body"].format(url=f"{settings.base_url}/verify-new-email?token={quote(token)}"))
         except Exception as exc:
             raise HTTPException(503, "email_failed") from exc
         return RedirectResponse("/settings/email?notice=email_requested", 303)

@@ -17,7 +17,7 @@
       {% if service_notice %}<h2>{{ words.production_notice }}</h2><p class="preserve-lines">{{ service_notice[locale] }}</p>{% endif %}
       <p><a href="/">{{ words.home }}</a> · <a href="/status">{{ words.production_status }}</a></p>
       <nav aria-label="{{ words.language }}" class="card-actions">{% for code, label in [('ko','한국어'),('en','English'),('ja','日本語'),('zh-CN','简体中文')] %}<a href="/status?lang={{ code }}" lang="{{ code }}"{% if locale == code %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-      <p>For Everyone Who Develops.</p>
+      <p>{{ words.slogan_everyone }}</p>
     </section>
   </main>
 </body>

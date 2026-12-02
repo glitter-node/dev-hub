@@ -1,10 +1,10 @@
 {% extends 'layout.html' %}
 {% block content %}
-<section class="panel">
+<section class="panel beta-help-intro">
 <h1>{{ words.beta_title }}</h1>
 <p>{{ words.beta_welcome }}</p>
 <p>{{ words.beta_notice }}</p>
-<div class="card-actions"><a class="button button-primary" href="/discover">{{ words.discover }}</a><a class="button button-secondary" href="/projects">{{ words.projects }}</a>{% if user %}<a class="button button-secondary" href="/dashboard/onboarding">{{ words.beta_start }}</a>{% elif beta_registration_available %}<a class="button button-secondary" href="/register">{{ words.sign_up }}</a>{% else %}<span>{{ words.beta_registration_closed }}</span>{% endif %}</div>
+<div class="card-actions"><a class="button button-secondary" href="/discover">{{ words.discover }}</a><a class="button button-secondary" href="/projects">{{ words.projects }}</a>{% if user %}<a class="button button-secondary" href="/dashboard/onboarding">{{ words.beta_start }}</a>{% elif beta_registration_available %}<a class="button button-secondary" href="/register">{{ words.sign_up }}</a>{% else %}<span>{{ words.beta_registration_closed }}</span>{% endif %}</div>
 </section>
 <section class="card"><h2>{{ words.beta_participation }}</h2><p>{{ words.beta_optional }}</p><p>{{ words.beta_visibility }}</p><p>{{ words.beta_contact }}</p></section>
 <section class="card"><h2>{{ words.beta_policies_title }}</h2>{% if not beta_policies %}<p role="status">{{ words.beta_policy_unavailable }}</p>{% endif %}<ul><li><a href="/policies/terms">{{ words.beta_terms }}</a></li><li><a href="/policies/privacy">{{ words.beta_privacy }}</a></li><li><a href="/policies/community">{{ words.beta_community }}</a></li></ul></section>
