@@ -1,6 +1,6 @@
 # Version management policy
 
-Glitter DevHub follows [Semantic Versioning 2.0.0](https://semver.org/) for platform releases. The official released baseline is `v1.0.0` at commit `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The current source review starts at `a6a0bc666a0fdcbf9d15434e9ace6a8b89872d7e` as the Reviewed Base; commits after the released tag and local working-tree changes are both Unreleased. Neither changes the official release or its tags. A GitHub Release publication is separate from a Git tag and remains Not Verified.
+Glitter DevHub follows [Semantic Versioning 2.0.0](https://semver.org/) for platform releases. The official released baseline is `v1.0.0` at commit `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. Operator-provided evidence confirms the stable GitHub Release publication at <https://github.com/glitter-node/dev-hub/releases/tag/v1.0.0>, published 2026-12-03 KST; publication remains separate from the Git tag. The current maintenance source is Unreleased. The provided Reviewed Base is `8d49459a1e4b0232548f159938c3bb988bcc8b82`; historical audit snapshots retain their earlier verification limits and are not rewritten.
 
 | Version type | Authority | Change and reference procedure |
 | --- | --- | --- |
@@ -15,4 +15,6 @@ Glitter DevHub follows [Semantic Versioning 2.0.0](https://semver.org/) for plat
 
 For platform versions, increment MAJOR for incompatible public API changes, MINOR for backward compatible functionality or public deprecation, and PATCH for backward compatible fixes. A documentation-only correction may need no application release. Pre-release identifiers sort below the corresponding normal version; build metadata does not change precedence. Compare numeric components and pre-release identifiers according to SemVer, never lexicographically (`1.0.10` is later than `1.0.2`). No platform version ordering code was found in the reviewed source, so no comparator is introduced. The administrator selects any subsequent version after scope, compatibility, security and manual validation review; this policy does not assign one automatically.
 
-Git development milestones and Git tags differ. v0.6.0 through v0.9.0 are completed milestones incorporated into v1.0.0 without separate release tags. A GitHub Release page is a separate publication record and has not been verified here. Never move an existing release or rollback tag.
+Git development milestones and Git tags differ. v0.6.0 through v0.9.0 are completed milestones incorporated into v1.0.0 without separate release tags. A GitHub Release page is a separate publication record. Never move an existing release or rollback tag.
+
+Every official release has a repository-managed note under `docs/releases/`. `docs/releases/v1.0.0.md` describes the tagged source, while `docs/releases/unreleased.md` describes post-release maintenance. Rollback checkpoints are recovery references, not independent releases. Operators approve version changes, publication and Git operations separately; documentation-only corrections do not automatically create a new application version.

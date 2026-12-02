@@ -1,9 +1,13 @@
 # Changelog
 
-The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. At the prior audit snapshot, local HEAD, `v1.0.0` and `rollback-v1.0.0` resolved to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`; GitHub Release publication was not verified.
+The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. At the prior audit snapshot, local HEAD, `v1.0.0` and `rollback-v1.0.0` resolved to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`; operator-provided evidence later confirmed the GitHub Release publication.
 
 ## Unreleased
 
+- Confirmed the published GitHub Release for `v1.0.0` using operator-provided publication evidence and aligned active release documentation with the official production release.
+- Corrected dependency documentation to reflect 14 exact direct dependency pins without claiming a complete transitive lock or deployed inventory.
+- Distinguished the current API documentation security design from historical audit records and documented the unverified private vulnerability reporting configuration.
+- Added repository-managed release notes and sustainable release management references for the official release and Unreleased maintenance source.
 - Clarified responsible security disclosure and public-information redaction boundaries.
 - Added the historical MIT license scope for project-owned source in public release tags without changing historical Git contents.
 - Preserved third-party notices, member-content rights, historical audit evidence and unresolved operator-review statuses.

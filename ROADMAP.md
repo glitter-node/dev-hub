@@ -2,6 +2,8 @@
 
 The milestones follow [PHILOSOPHY.md](PHILOSOPHY.md). Each feature should help people create, learn, connect, and retain agency. Version names describe planned scope, not a guarantee that future features are already implemented.
 
+`v1.0.0 — Production` is the official stable release at `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. Operator-provided evidence confirms its GitHub Release publication on 2026-12-03 KST. The current `main` branch is Unreleased maintenance source after that tag; see the [release notes index](docs/releases/README.md), [versioning policy](docs/versioning-policy.md) and [CHANGELOG](CHANGELOG.md). No future application version is assigned by this documentation update.
+
 | Version | Release Name | Human-centered Goal | Status |
 | --- | --- | --- | --- |
 | v0.1.0 | Platform Foundation | A place for everyone | Completed |

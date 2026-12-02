@@ -32,6 +32,18 @@ Keep these statuses separate:
 
 No independent security certification, qualified legal review, complete dependency vulnerability assessment or universal runtime security guarantee is claimed by this repository. Historical operator evidence remains limited to its recorded scope.
 
+## Current application security design
+
+The current application source disables FastAPI's automatic documentation routes and, when the existing documentation flags are enabled, registers same-origin `/docs`, `/redoc` and `/openapi.json` routes. `/docs` and `/redoc` redirect to the access-controlled OpenAPI JSON schema; the current source does not serve Swagger UI, ReDoc assets, vendor JavaScript, vendor CSS, OAuth redirect pages or CDN resources. The enforced application policy is a restrictive same-origin source-list CSP. It is not a nonce/hash-based Strict CSP and does not enable `strict-dynamic` or Trusted Types enforcement. These are source-level statements and do not establish runtime proxy or deployment behavior.
+
+The request handling layer applies configured body and request bounds, generic production error responses and the existing session, authorization, ownership and private-file controls. Email localization, proxy behavior, effective request limits, browser rendering and deployed configuration remain separate verification areas. See [current audit and reporting status](#current-audit-and-reporting-status) and the linked audit documents rather than treating older implementation descriptions as current behavior.
+
+## Known limitations and outstanding reviews
+
+Private Vulnerability Reporting: **Operator Configuration Required**. Reporting Channel Verification: **Pending Operator**. The repository does not claim that GitHub Private Vulnerability Reporting is enabled and does not publish an unverified email address. Operators may inspect the repository's GitHub Security settings at <https://github.com/glitter-node/dev-hub/security>, enable an approved private path if supported, and then update this document with the verified route.
+
+Dependency vulnerability assessment, runtime security verification, browser validation, independent security review, qualified legal review, effective proxy policy, backup restoration and production operational verification remain open where the audit references below say so.
+
 Current Source-3 status: the frozen manifest approves the recorded MariaDB 10.11.11, SQLAlchemy 2.1.9 and PyMySQL 1.2.4 profile, and an operator-controlled isolated Bootstrap completed. The pending-approval paragraphs below are historical source-review snapshots. Approval and isolated schema evidence do not verify the deployed source, current production configuration, application/browser behavior, backup restore, or storage. Existing operational findings remain for operator review.
 
 The Unreleased 0015 fresh-install bootstrap is a separate operator tool. Its absolute private URL file and exact target confirmation are required, but they do not certify that a host is nonproduction. The manifest now approves the recorded Source-3 physical profile; each new target still needs operator-confirmed isolation and exact profile checks. Named locks only coordinate cooperating callers; operator-verified empty-schema visibility, least-privilege accounts and isolated recovery remain required. See [the database review](docs/audit/database-schema-review.md#source-3-bootstrap-acceptance--unreleased).
@@ -64,7 +76,7 @@ CSRF validation checks the session-bound HMAC before Origin handling. An explici
 
 The default Referrer-Policy remains `strict-origin-when-cross-origin`. Login, registration, logout, account, administration and preference routes use `same-origin`; email verification and password reset token routes use `no-referrer` and `no-store`.
 
-## HTTP headers and CSP
+## Current HTTP headers and CSP
 
 `app/core/security_headers.py` defines the enforced same-origin `MAIN_CSP` with `default-src 'none'`, explicit `child-src 'none'` and `manifest-src 'self'`. It adds `upgrade-insecure-requests` only when the trusted ASGI request scheme is HTTPS. The pure ASGI `SecurityHeadersMiddleware` applies this policy and the common security headers to application responses, including direct IP and resource denials. This is a restrictive source-list CSP, not a nonce/hash based Strict CSP. No fixed nonce, `strict-dynamic`, Trusted Types enforcement, COEP, or CSP reporting endpoint is active.
 
@@ -77,6 +89,10 @@ The pure ASGI header middleware is the outermost registered user middleware. Sta
 Future external assets should be added only for a verified use case and to the narrowest applicable directive. Keep CSP enforcement enabled in production. If CSP reports are added later, limit their size and rate, redact token-bearing URLs, and define retention before accepting them.
 
 The current `Permissions-Policy` disables camera, microphone, geolocation and payment. Other browser permissions, including WebAuthn credentials, remain unspecified because no current use or compatibility review justifies a blanket block. COEP is absent because cross-origin isolation is not required and the optional documentation UI uses external assets. The local JavaScript has no HTML insertion sinks, but optional documentation vendor code has not been audited for Trusted Types. Documentation rendering and CSP compatibility require a manual browser check.
+
+## Historical security and audit references
+
+The following milestone sections and linked audit documents preserve historical implementation notes, operator reports and unresolved review boundaries. They are not a claim that every statement describes the current `main` source or deployed environment. Current API documentation behavior is defined in [Current application security design](#current-application-security-design).
 
 ## v0.2.0 project media
 

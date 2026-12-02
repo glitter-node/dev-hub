@@ -1,12 +1,15 @@
 # Version reference matrix
 
-> Historical audit matrix. Its HEAD=tag rows describe the earlier baseline, not the Reviewed Base for the 2026-12-03 follow-up (`a6a0bc666a0fdcbf9d15434e9ace6a8b89872d7e`). See [version consistency](version-consistency.md) for the current source/release distinction. Runtime and policy state require fresh operator evidence.
+> Historical audit matrix. Its HEAD=tag rows describe an earlier baseline, not the current maintenance source. See [version consistency](version-consistency.md) for the current source/release distinction. Runtime and policy state require fresh operator evidence.
 
 Source review at the v1.0.0 Git baseline plus the current working tree. Runtime observations are limited to read-only external configuration fields and the policy bundle metadata; no application or database request was made.
+
+Current publication note: operator-provided evidence confirms the stable GitHub Release for `v1.0.0` at <https://github.com/glitter-node/dev-hub/releases/tag/v1.0.0>, published 2026-12-03 KST. The earlier matrix observations that publication was Not Verified are historical and remain preserved as historical evidence.
 
 | Version type | Authoritative source | Reference location | Expected value | Observed value | Consistency status | Remediation | Verification status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Released platform | Git `v1.0.0` peeled commit | HEAD, both v1.0.0 tags, README, CHANGELOG, ROADMAP | `cf4fdaef5271216d8ce7864d87668b2a7c30ea77` | Both tags and HEAD match; active docs had stale Git state | Remediated | Updated active docs; preserved historical reports | Static Review Passed |
+| GitHub Release publication | GitHub Release record, separately from the tag | Operator-provided publication evidence and active release documents | Stable `v1.0.0`, published 2026-12-03 KST | Publication confirmed by supplied evidence; this local review did not query GitHub | Documented | Linked official release and separated tag/source/maintenance states | Operator Evidence; Local Endpoint Not Queried |
 | Application | External `APP_VERSION` via `Settings.app_version` | `.env`, `app/core/config.py`, FastAPI, footer, status, admin, startup log | `1.0.0` | Environment and source default `1.0.0`; `.env.example` had `0.9.0` | Remediated | Corrected example; connected status and log | Static Review Passed; runtime display Pending Manual Validation |
 | Schema | Alembic chain | `migrations/versions`, `app/core/production.py` | `0015_production` | Source head and readiness constant match | Passed for source | None | Runtime Schema Verification Not Verified in this audit; prior operator report recorded separately |
 | API | Application OpenAPI metadata | `app/main.py` | Application setting until a separate API scheme exists | `settings.app_version`; no independent API version | Passed | None | Static Review Passed |

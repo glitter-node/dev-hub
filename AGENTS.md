@@ -436,6 +436,12 @@ Never migrate or seed production as part of source edits.
 
 ## 10. Release Management Rules
 
+For every official release, update the repository-managed notes under `docs/releases/` and keep them consistent with the tagged source, `CHANGELOG.md`, `README.md` and `docs/versioning-policy.md`. Distinguish the official Git tag, GitHub Release publication, maintenance source and rollback checkpoints. Record operator-provided publication evidence without claiming that this source review queried GitHub. Keep post-release changes Unreleased until an operator approves the version, validation, commit, tag and publication.
+
+When documenting dependencies, distinguish exact direct pins, fresh-install constraints, transitive dependencies, historical environment observations, deployed packages, vulnerability assessments and SBOMs. Do not describe exact `requirements.txt` pins as a complete dependency lock.
+
+Keep `SECURITY.md` aligned with the current source implementation and label older audit descriptions as historical. Do not invent a private vulnerability reporting channel; if GitHub configuration is unverified, record that operator configuration and channel verification are pending.
+
 Use project ownership and visibility restrictions on every release-related read and write operation.
 
 Preserve the distinction between release lifecycle states, release types, and resource visibility.
