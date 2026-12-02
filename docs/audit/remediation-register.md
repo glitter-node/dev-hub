@@ -1,5 +1,7 @@
 # Remediation register
 
+Current Source-3 follow-up: manifest approval and one isolated Bootstrap/handoff are recorded in [database schema review](database-schema-review.md#source-3-bootstrap-acceptance--unreleased). The pending-approval findings below retain their original historical context. Independent release, current production, runtime and browser requirements are not closed by the isolated installation result.
+
 ## 2026-12-02 follow-up findings
 
 ### Unreleased B+D implementation continuation

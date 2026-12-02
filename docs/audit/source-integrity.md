@@ -1,5 +1,7 @@
 # Source integrity audit
 
+Current consistency note: reviewed HEAD is `473cf76557514cf8bfe2745d2a9b69b29c357585`. Earlier HEAD and file-count findings below remain historical. Source-3 manifest approval and isolated Bootstrap acceptance are recorded in [database schema review](database-schema-review.md#source-3-bootstrap-acceptance--unreleased); this audit does not infer live deployment or production behavior from them.
+
 ## 2026-12-02 follow-up boundary
 
 Counts and review conclusions below refer to the prior baseline snapshots. The source HEAD at the start of this follow-up is `4a3bfd0265a4b0126e9d06a433d7cad470da9136`, while the official v1.0.0 tag is `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. New pagination source and test files change current file counts; no historical count is a live inventory. The fresh-install path has a confirmed source-level failure risk at `0010_collaboration` after `0001_foundation` creates current metadata; see [schema review](database-schema-review.md). Runtime schema, complete authorization and deployment state remain Not Verified.

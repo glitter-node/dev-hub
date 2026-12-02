@@ -4,11 +4,12 @@ The ten planned development milestones from v0.1.0 through v1.0.0 are complete. 
 
 ## Unreleased
 
-The source HEAD at the start of this remediation was `4a3bfd0265a4b0126e9d06a433d7cad470da9136`, after the v1.0.0 tag. The earlier HEAD statement above is a historical audit snapshot, not the current source position.
+The source HEAD at the start of the original remediation was `4a3bfd0265a4b0126e9d06a433d7cad470da9136`, after the v1.0.0 tag. This consistency update reviews `473cf76557514cf8bfe2745d2a9b69b29c357585`. Earlier HEAD and pending-approval statements below retain their historical sequence; Source-3 approval and isolated Bootstrap acceptance are recorded in the Changed section.
 
 ### Added
 
-- Added an immutable-candidate `0015_production` schema and seed snapshot, a dedicated empty-database bootstrap entry point and an injected-connection Alembic handoff. Its physical manifest remains unapproved, so execution is blocked pending operator evidence.
+- Added fresh-install-only SQLAlchemy/PyMySQL constraints for the approved Source-3 physical profile; existing `requirements.txt` changes present before this review were preserved.
+- Added an immutable-candidate `0015_production` schema and seed snapshot, a dedicated empty-database bootstrap entry point and an injected-connection Alembic handoff. Manifest approval and isolated execution were recorded later in this Unreleased history.
 - Added source-only bootstrap regression cases and BOOT-001–017 operator validation procedures; none were executed.
 - Added an operator-invoked, read-only schema comparison source that requires an explicit private MariaDB URL file; execution remains pending.
 - Added unexecuted pagination regression test source and operator browser recheck cases.
@@ -16,6 +17,7 @@ The source HEAD at the start of this remediation was `4a3bfd0265a4b0126e9d06a433
 
 ### Changed
 
+- Separated the README's existing-installation Alembic upgrade path from the approved frozen-baseline fresh-install procedure and reconciled current versus historical approval language in installation, security, roadmap and audit documents. No production setting or database was changed.
 - Recorded the approved Source-3 isolated Bootstrap and final RO verification (`0015_production`, 56 application tables, 375 columns, 118 exact system seeds); preserved separate production and browser validation gates.
 - Aligned `social_activities` unique and foreign-key constraint names with the historical `0007` migration and issued unapproved baseline candidate `glitter-mariadb-0015-source-3`; retained Candidate v2 evidence as historical and kept bootstrap and release approval blocked.
 - Reconciled 11 Model and Frozen Baseline physical column orders and eight MariaDB server defaults with SHA-256-verified installed-schema evidence; issued unapproved source-2 baseline identity and hashes. Prior Candidate checks remain historical, and fresh isolated validation is required before bootstrap or release approval.

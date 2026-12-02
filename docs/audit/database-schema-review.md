@@ -1,5 +1,7 @@
 # Database schema static review — Phase 2
 
+Current follow-up at reviewed HEAD `473cf76557514cf8bfe2745d2a9b69b29c357585`: Source-3's frozen manifest is approved for its recorded physical profile and an isolated Bootstrap completed with 56 application tables, 375 columns, 118 exact system seed rows and Alembic `0015_production`. The later [acceptance record](#source-3-bootstrap-acceptance--unreleased) is the current installation evidence. Earlier unapproved-profile, candidate-only and source-review statuses below are historical snapshots; they do not describe the current manifest. The isolated result does not establish deployed-source identity, production state, application startup, browser behavior, user data or file-storage verification.
+
 The source has 56 SQLAlchemy mapped classes and 15 Alembic revisions in one chain from `0001_foundation` to `0015_production`. `app/core/production.py` expects `0015_production`. The released operator record reports that revision applied; this audit did not connect to the database, run Alembic or compare the live schema. No existing revision was edited.
 
 | Area | Source evidence | Static finding | Runtime status |

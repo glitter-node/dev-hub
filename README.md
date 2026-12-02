@@ -6,7 +6,7 @@
 
 Glitter DevHub is an independent, human-centered platform for people who develop software for any reason. Its mission is to help people present work, share the path behind it, and grow together. Its vision is an inclusive, durable community that respects creative freedom, privacy, ownership, and choice. Human First, Inclusivity, Passion, Creative Freedom, Knowledge Sharing, Collaboration, Mutual Growth, Trust and Respect, User Autonomy, Independence, and Sustainability guide feature decisions. See [PHILOSOPHY.md](PHILOSOPHY.md) and [ROADMAP.md](ROADMAP.md).
 
-Official service: https://dev-hub.glitter.kr/ · Source repository: https://github.com/glitter-node/dev-hub · Official release: **v1.0.0 Production** at `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The `main` source at `4a3bfd0265a4b0126e9d06a433d7cad470da9136` includes committed Unreleased work; this working tree adds further Unreleased changes. The deployed source and current operating state are Not Verified by this source review.
+Official service: https://dev-hub.glitter.kr/ · Source repository: https://github.com/glitter-node/dev-hub · Official release: **v1.0.0 Production** at `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The `main` source reviewed for this consistency update is `473cf76557514cf8bfe2745d2a9b69b29c357585`; work after the release tag and local changes are Unreleased. The deployed source and current operating state are Not Verified by this source review.
 
 Glitter.kr publishes its own Glitter DevHub source and technical documentation under the [MIT License](LICENSE) (SPDX: `MIT`). The standard license permits use, copying, modification, merging, publication, distribution, sublicensing and sale, including learning, research, personal and commercial use, provided the copyright and permission notice is preserved. It includes the standard warranty disclaimer and liability limitation. See [third-party licenses](THIRD_PARTY_LICENSES.md) and the [license inventory](docs/audit/license-inventory.md) for components that retain separate rights. The project license does not grant rights to member projects, uploads, messages, personal data, deployment secrets or Glitter.kr branding, and it is separate from the hosted service's terms. See [contribution guidance](CONTRIBUTING.md) and [security guidance](SECURITY.md).
 
@@ -34,15 +34,31 @@ Release details reuse `projects.license_name`; there is no release-specific lice
 
 Public multi-user developer platform. Python 3.11+, FastAPI, Uvicorn, Jinja2, SQLAlchemy 2.x, Alembic and MariaDB. The platform includes developer profiles, projects, discovery, social activity and release management.
 
-## Setup
+## Existing installation upgrade
+
+Only an existing installation with an operator-confirmed database revision uses the historical Alembic upgrade chain. Back up the database and private media/release storage, review the pending revisions and load the external environment before an operator-approved upgrade. Do not run this path on a fresh empty database: `0001_foundation` uses current model metadata and the historical chain has a known fresh-install collision risk. The administrator CLI is a separate account operation.
 
 ```bash
 python3 -m venv venv
 ./venv/bin/python -m pip install -r requirements.txt
 ./venv/bin/alembic upgrade head
-./venv/bin/python -m scripts.admin USERNAME EMAIL
-./venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8008 --reload --proxy-headers --forwarded-allow-ips 127.0.0.1 --env-file /path/to/external/devhub.env
 ```
+
+## Fresh installation
+
+Use the approved frozen `glitter-mariadb-0015-source-3` baseline only on a separately authorized, completely empty MariaDB database matching the [manifest profile](baselines/revision_0015_manifest.json). The operator must verify the exact target, grant scope, metadata visibility, private URL-file ownership and permissions, exclusive access, backups and recovery plan before execution. The URL file must be an absolute private path and is not the application `.env`. Bootstrap creates the pinned schema and required system seed, verifies both, and hands the **same target** to Alembic at `0015_production`; it does not create an administrator account. It is never part of application startup or an existing-installation upgrade.
+
+```bash
+python3 -m venv venv
+./venv/bin/python -m pip install -r requirements.txt -c constraints/fresh-install-0015.txt
+./venv/bin/python -m scripts.bootstrap_fresh_0015 --url-file /absolute/private/fresh-rw.url --target-database FRESH_DATABASE --confirm-target FRESH_DATABASE --confirm-bootstrap glitter-mariadb-0015-source-3 --operator-verified-empty
+```
+
+Replace the placeholders with the separately approved empty target; never reuse an existing or partially initialized database. On failure, preserve evidence and let the operator decide recovery; do not rerun on the partial database. After Bootstrap, use a separate read-only account for schema and revision comparison, then follow the [operator runbook](docs/production-operations.md) for administrator initialization, application startup and manual browser checks. The isolated Source-3 Bootstrap evidence validates that isolated installation only; fresh deployment, application behavior and the current production state require separate verification. The constraints file pins the compiler/driver versions required by the approved profile; the current `requirements.txt` also pins those versions, but dependency resolution and environment parity still need operator review.
+
+After the required isolated database checks, the operator may run the existing `./venv/bin/python -m scripts.admin USERNAME EMAIL` command to initialize an administrator; it prompts for a password when creating a user. This account action is not part of the frozen system seed or Bootstrap.
+
+`.env.example` is a template, not evidence of effective production settings. It sets `APP_ENV=production` and `PRODUCTION_ENABLED=true`, while `HSTS_ENABLED=false`; the operator must verify HTTPS/HSTS enforcement at the actual proxy and application boundary. Its feature gates are examples, not proof that they are enabled in service. `RELEASE_STORAGE_DIR` is intentionally blank and `MEDIA_STORAGE_DIR` is relative, so the operator must set both to reviewed absolute private paths outside the source/static tree before enabling storage operations. Verify private path permissions, backups, policy integrity and the external production configuration separately.
 
 Production uses the existing systemd unit and external environment file. Do not run both servers on port 8008. `/healthz` checks process availability; `/readyz` checks database connectivity. Use the configured Host header for local probes.
 
@@ -59,9 +75,9 @@ The external environment file must provide `SECRET_KEY`, `DATABASE_URL` and exis
 
 For approved Alembic upgrades and the administrator CLI, the operator loads the external environment in the shell first: `set -a; . /path/to/external/devhub.env; set +a`. The historical commands are `./venv/bin/alembic upgrade head` and `./venv/bin/python -m scripts.admin USERNAME EMAIL`. The CLI prompts for a password when creating a user; leave it blank to grant administrator to an existing account. These commands are operator actions and are not run automatically. A fresh database must not use the historical `0001`–`0015` chain until the [bootstrap reproducibility issue](docs/audit/database-schema-review.md) is resolved and approved; source review identifies an existing-table failure path at `0010`.
 
-An Unreleased, dedicated [0015 baseline candidate and new-install bootstrap](docs/audit/database-schema-review.md#unreleased-implementation-follow-up-versioned-0015-baseline-and-dedicated-bootstrap) now exist separately from application startup and ordinary Alembic upgrades. Its manifest deliberately has an unapproved physical MariaDB profile, so it cannot create a schema yet. Operators must validate that profile and the guarded handoff on an isolated empty database before considering it an installation method. Existing databases keep the established upgrade path and must never run the new bootstrap.
+The [0015 baseline and dedicated bootstrap](docs/audit/database-schema-review.md#source-3-bootstrap-acceptance--unreleased) are separate from application startup and ordinary Alembic upgrades. Source-3's manifest is approved for its recorded physical profile, and an isolated installation passed its recorded schema, seed and handoff checks. This approval is not production deployment approval. Existing databases keep the established upgrade path and must never run bootstrap.
 
-The [operator's eight-stage validation plan](docs/audit/database-schema-review.md#final-safety-review-and-operator-execution-plan--unreleased) requires externally proven isolation for any candidate exercise; a database name or CLI flag does not establish that boundary. The read-only comparator reports incomplete coverage separately from a mismatch. The canonical manifest remains unapproved and the next release remains unassigned.
+The [operator's eight-stage validation plan](docs/audit/database-schema-review.md#final-safety-review-and-operator-execution-plan--unreleased) records the earlier candidate approval sequence; its pending statuses are historical. A database name or CLI flag alone does not establish isolation. The read-only comparator reports incomplete release domains separately from structural mismatch. The next release remains unassigned.
 
 Language resources are in `app/lang`; the UI offers Korean, English, Japanese and Simplified Chinese. Theme choices are light, dark and system, with Adaptive Hue. Signed CSRF form tokens are bound to the current session cookie. Search indexing stays disabled unless `SEARCH_INDEX_ENABLED=true`. Manual browser checks are in [docs/manual-verification.md](docs/manual-verification.md). Current limitations are recorded in [SECURITY.md](SECURITY.md).
 

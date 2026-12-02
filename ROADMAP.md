@@ -17,6 +17,8 @@ The milestones follow [PHILOSOPHY.md](PHILOSOPHY.md). Each feature should help p
 
 All ten planned development milestones, v0.1.0 through v1.0.0, are complete. The `v1.0.0` and `rollback-v1.0.0` Git tags both resolve to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. Milestones v0.6.0 through v0.9.0 were incorporated into v1.0.0 without separate Git release tags. Further work moves to production service operation, maintenance, security updates, accessibility and continuous improvement.
 
+Unreleased maintenance after that tag includes an approved Source-3 fresh-install baseline and an operator-validated isolated Bootstrap at `0015_production`. This does not change the official release or establish that the current source is deployed. Application startup, browser, storage, recovery and current production operations remain separate operator validations.
+
 Before scoping a later version, read the philosophy, validate value for creators and visitors, protect privacy and independent participation, and document the operational cost. Keep basic safety and authorization in each milestone rather than deferring them to a later security release.
 
 ## v0.6.0 Organization & Collaboration
