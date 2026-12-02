@@ -1,5 +1,9 @@
 # Version consistency audit
 
+## 2026-12-02 follow-up
+
+The baseline and findings below are a prior audit snapshot. Current `main` HEAD at the start of this follow-up was `4a3bfd0265a4b0126e9d06a433d7cad470da9136`; `v1.0.0` and `rollback-v1.0.0` still point to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The former includes committed Unreleased changes and the current working tree adds more. Neither is proof of the loaded process or current database revision. GitHub Release publication remains Not Verified. The earlier 0009 Communication operator report and later 0015 Production report are distinct historical observations; DB-001 and UI-003–UI-005 remain individually pending. `APP_VERSION=1.0.0` in the source default and `.env.example` is independent of Git source position, policy versions, Alembic revision and creator release versions. No next platform version was assigned.
+
 ## Baseline and outcome
 
 The official release is v1.0.0 Production. Local `main`, `origin/main`, `v1.0.0` and `rollback-v1.0.0` resolve to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The remote GitHub Release publication was not checked. The current working tree contains Unreleased source and documentation changes, including a pre-existing security correction in `app/core/http_limits.py` and pre-existing untracked security/license/legal audit documents. Those files were preserved.

@@ -19,6 +19,7 @@ from app.modules.discovery_social import developer_search, follower_counts, like
 from app.core.security import require_csrf, limit_request
 from app.core.models import ProjectComment, Release, Organization, OrganizationMember, OrganizationProject
 from app.core.communication import message_allowed
+from app.core.pagination import query_integer
 from app.core.releases import latest_releases, public_release_query
 from app.modules.release_management import cleanup_keys, remove_project_releases
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
@@ -67,10 +68,7 @@ def text_field(form, key: str, limit: int, required: bool = False) -> str:
 
 
 def page_number(request: Request) -> int:
-    try:
-        return max(1, min(int(request.query_params.get("page", "1")), 10000))
-    except ValueError:
-        return 1
+    return query_integer(request, "page", default=1, maximum=10000)
 
 
 def require_member(request, db, settings) -> User:

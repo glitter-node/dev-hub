@@ -16,6 +16,7 @@ from app.core.models import AuditLog, DeveloperFollow, Project, Release, Release
 from app.core.communication_notifications import process_release_job
 from app.core.release_storage import delete_file, open_file, store_upload_sync
 from app.core.moderation import record
+from app.core.pagination import query_integer
 from app.core.releases import CATEGORIES, external_url, latest_releases, may_view, normalize_version, public_release_query, render_notes, validate_type, version_key
 from app.core.security import limit_request, require_csrf
 from app.core.web import current_user, has_permission, render
@@ -63,8 +64,7 @@ def setup(templates, settings, factory):
     router = APIRouter(include_in_schema=False)
 
     def page_value(request):
-        raw = request.query_params.get("page", "1")
-        return max(1, min(int(raw), 10000)) if raw.isdigit() and len(raw) <= 8 else 1
+        return query_integer(request, "page", default=1, maximum=10000, max_digits=8)
 
     def asset_counts(db, releases, owner=False):
         ids = [item.id for item in releases]

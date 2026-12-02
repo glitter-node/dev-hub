@@ -1,5 +1,7 @@
 # Administration & Moderation (v0.7.0)
 
+> This design preserves the v0.7.0 milestone and its operator-reported results. Moderation is implemented in source; the current live service and later Unreleased changes are Not Verified here. Fresh installations require the separate [migration reproducibility review](audit/database-schema-review.md).
+
 **Respect each other.** Glitter DevHub is For Everyone Who Develops. A report is a request for human review, not evidence of guilt or a popularity ranking. Decisions are explicit, reasoned, reversible where applicable and auditable. Owners retain ownership and legitimate private access; moderation does not silently change visibility preferences or team grants.
 
 ## Roles and boundaries

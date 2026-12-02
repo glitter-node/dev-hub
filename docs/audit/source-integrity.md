@@ -1,5 +1,9 @@
 # Source integrity audit
 
+## 2026-12-02 follow-up boundary
+
+Counts and review conclusions below refer to the prior baseline snapshots. The source HEAD at the start of this follow-up is `4a3bfd0265a4b0126e9d06a433d7cad470da9136`, while the official v1.0.0 tag is `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. New pagination source and test files change current file counts; no historical count is a live inventory. The fresh-install path has a confirmed source-level failure risk at `0010_collaboration` after `0001_foundation` creates current metadata; see [schema review](database-schema-review.md). Runtime schema, complete authorization and deployment state remain Not Verified.
+
 ## Static scope
 
 Reviewed the tracked source tree structure, imports and router registration, template and static references, localization layout, environment setting definitions, feature gates, policy loader, model and migration source, operational scripts, test sources, and active release documentation. There are 246 tracked paths at the release baseline, 15 Alembic revision files, 63 templates, and four base locale catalogs plus feature catalogs. This review uses source search and reading; dynamic application route enumeration and runtime behavior were not executed.

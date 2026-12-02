@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 
 from app.core.collaboration import can_manage, responsible_user
 from app.core.communication import blocked, bounded_text, communication_limit, page_number, project_access, release_access, require_feature, require_member, require_project_writable
+from app.core.pagination import query_integer
 from app.core.communication_notifications import notify
 from app.core.models import ProjectComment, ReleaseComment, User, utcnow
 from app.core.security import require_csrf
@@ -54,8 +55,7 @@ def setup(templates, settings, factory):
             roots = db.scalars(select(model).where(column == parent_id, model.root_id.is_(None)).order_by(model.id.desc()).limit(20).offset((page - 1) * 20)).all()
             total = db.scalar(select(func.count(model.id)).where(column == parent_id, model.root_id.is_(None))) or 0
             root_ids = [item.id for item in roots]
-            raw_reply_page = request.query_params.get("reply_page", "1")
-            reply_page = min(int(raw_reply_page), 10000) if raw_reply_page.isdigit() and len(raw_reply_page) <= 6 and int(raw_reply_page) > 0 else 1
+            reply_page = query_integer(request, "reply_page", default=1, maximum=10000, max_digits=6)
             reply_total = (db.scalar(select(func.count(model.id)).where(column == parent_id, model.root_id.in_(root_ids))) or 0) if root_ids else 0
             replies = db.scalars(select(model).where(column == parent_id, model.root_id.in_(root_ids)).order_by(model.id).limit(100).offset((reply_page - 1) * 100)).all() if root_ids else []
             reply_map = {item.id: [] for item in roots}

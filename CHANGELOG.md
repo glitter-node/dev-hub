@@ -1,15 +1,35 @@
 # Changelog
 
-The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. Local HEAD, `v1.0.0` and `rollback-v1.0.0` resolve to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`; GitHub Release publication was not verified.
+The ten planned development milestones from v0.1.0 through v1.0.0 are complete. Future development focuses on production operation, maintenance, security updates and continuous improvement. The operator reports v1.0.0 browser validation 26/26 and operational validation 8/8 passed, revision `0015_production` applied, both security and production preflights passed, and approved three-policy version 1.0.0 publication configuration with matching SHA-256. External TLS/HSTS, SMTP delivery, legal review and backup restore require their own operator evidence; a passing preflight does not certify them. Production-setting startup logs were not provided. At the prior audit snapshot, local HEAD, `v1.0.0` and `rollback-v1.0.0` resolved to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`; GitHub Release publication was not verified.
 
 ## Unreleased
 
+The source HEAD at the start of this remediation was `4a3bfd0265a4b0126e9d06a433d7cad470da9136`, after the v1.0.0 tag. The earlier HEAD statement above is a historical audit snapshot, not the current source position.
+
 ### Added
 
+- Added an immutable-candidate `0015_production` schema and seed snapshot, a dedicated empty-database bootstrap entry point and an injected-connection Alembic handoff. Its physical manifest remains unapproved, so execution is blocked pending operator evidence.
+- Added source-only bootstrap regression cases and BOOT-001–017 operator validation procedures; none were executed.
+- Added an operator-invoked, read-only schema comparison source that requires an explicit private MariaDB URL file; execution remains pending.
+- Added unexecuted pagination regression test source and operator browser recheck cases.
 - Added Glitter.kr's standard MIT `LICENSE`, third-party license guidance, contribution guidance and a local dependency license inventory.
 
 ### Changed
 
+- Recorded the approved Source-3 isolated Bootstrap and final RO verification (`0015_production`, 56 application tables, 375 columns, 118 exact system seeds); preserved separate production and browser validation gates.
+- Aligned `social_activities` unique and foreign-key constraint names with the historical `0007` migration and issued unapproved baseline candidate `glitter-mariadb-0015-source-3`; retained Candidate v2 evidence as historical and kept bootstrap and release approval blocked.
+- Reconciled 11 Model and Frozen Baseline physical column orders and eight MariaDB server defaults with SHA-256-verified installed-schema evidence; issued unapproved source-2 baseline identity and hashes. Prior Candidate checks remain historical, and fresh isolated validation is required before bootstrap or release approval.
+- Separated structurally verified MariaDB FK supporting-index checks from informational historical index creation findings, while retaining strict missing/altered-index and cross-schema failures. Documented operator-reported 95/95 Candidate FK support and the pending independent existing-installation comparison; manifest approval and release remain blocked.
+- Refined the Unreleased schema comparator's resolved auto-increment check, MariaDB 10.11 integer display-width and FK supporting-index structural rules; added candidate native-object and exact-seed reporting with separate release verification domains. Physical approval and release remain blocked pending operator rerun and independent evidence.
+- Corrected the Unreleased MariaDB comparator's Boolean, default, CHECK, UNIQUE and index classification; added explicit read-only Candidate revision-table handling and shared fail-closed Bootstrap schema verification. The operator's original 81 difference groups remain pending rerun and physical approval.
+- Tightened the Unreleased bootstrap's metadata-grant admission, session-lock ownership checks and post-stamp failure message; kept the canonical 0015 physical manifest unapproved.
+- Distinguished comparator mismatch, incomplete coverage and execution failure exit states, and added an eight-stage isolated operator validation plan without running it.
+- Extended the read-only schema comparator with baseline/model selection, required seed inventory and MariaDB native table reporting while retaining the existing model-mode command.
+- Centralized page and page-size query validation while preserving each route's default-or-422 response policy, legacy six/eight-digit fallbacks on selected routes, and existing last-value behavior for duplicate parameters; rejected Unicode and oversized numeric input before conversion.
+- Documented the current-metadata foundation migration's fresh-install failure risk and operator-controlled schema comparison gate without modifying applied revisions.
+- Reviewed all 15 revisions for source-level bootstrap collisions and compared frozen-baseline and migration-handoff designs; new installation remains blocked pending operator approval and isolated proof.
+- Hardened the unexecuted schema comparison source with an absolute owner-only URL file, symlink/descriptor checks, restricted MariaDB URL options, a read-only transaction and deterministic revision/schema reporting.
+- Distinguished the released tag, committed Unreleased source, historical operator reports and unverified live deployment across current documentation.
 - Unified member-facing account and public profile wording across Korean, English, Japanese and Simplified Chinese while retaining internal role and URL compatibility.
 - Retained optional `/docs` and `/redoc` URLs as redirects to the access-controlled OpenAPI JSON; interactive viewers and their CDN resources are no longer served.
 - Expanded source, route, schema, license and operator verification audit records without changing production data or applied migrations.

@@ -1,10 +1,12 @@
 # Manual browser verification
 
+> This file retains milestone-era procedures and historical results. The later v1.0.0 operator report states `0015_production` applied; the 0009 report below is an earlier observation, not the current live revision. DB-001 and UI-003–UI-005 retain their recorded rechecks. New Unreleased source validation is in [audit manual verification](audit/manual-verification.md).
+
 The v0.6.0 operator record reports `0011_collaboration_finalize` applied, application startup passed and 14/14 v0.6.0 browser validation cases passed. See the [v0.6.0 checklist](v0.6.0-manual-browser-validation.md). Historical v0.5.0 checklist entries remain labeled according to their original recorded scope.
 
 REG-001 is a historical v0.5.0 homepage recheck and remains limited to that recorded scope. The v0.6.0 checklist records the later operator-reported 14/14 browser result, including the applicable regression and Communication checks. Do not infer additional historical v0.5.0 results beyond the operator's recorded v0.6.0 scope.
 
-DB-001: **Open**. The operator browser check returned HTTP 500 for `GET /communication/unread` because the applied `0008_communication` schema did not contain `project_comments.hidden`, while `notification_visible_filter()` correctly applied the current hidden-content policy. The source does not remove the filter. The administrator now reports `0009_communication_schema_sync` as applied. Repeat the read-only schema inspection and Communication browser checks; close DB-001 only after the administrator confirms the response is no longer 500.
+DB-001: **Open**. The operator browser check returned HTTP 500 for `GET /communication/unread` because the applied `0008_communication` schema did not contain `project_comments.hidden`, while `notification_visible_filter()` correctly applied the current hidden-content policy. The source does not remove the filter. The administrator subsequently reported `0009_communication_schema_sync` as applied, and a later Production report states `0015_production` applied. Repeat the read-only schema inspection and Communication browser checks; close DB-001 only after the administrator confirms the response is no longer 500.
 
 The [persistent validation policy](validation-policy.md) applies to all milestones. For v0.4.0, use the [status-tracked manual browser checklist](v0.4.0-manual-browser-validation.md). Existing milestone procedures below remain reference material. The v0.4.0 checklist records the administrator-reported results and distinguishes passed items from items not executed.
 

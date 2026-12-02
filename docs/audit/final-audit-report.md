@@ -1,5 +1,9 @@
 # Glitter DevHub v1.0.0 — scoped security, licensing and legal audit
 
+## 2026-12-02 follow-up boundary
+
+The original findings below are historical audit snapshots, not a fresh production observation. At this follow-up's start, `main` HEAD was `4a3bfd0265a4b0126e9d06a433d7cad470da9136` with a clean tree; both local v1.0.0 release and rollback tags point to `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. Committed source after that tag and these working-tree edits are Unreleased. The 0009 Communication applied report and later 0015 Production report are separate operator observations; neither is reused as validation of this source. See [schema review](database-schema-review.md), [follow-up register](remediation-register.md) and [current validation queue](manual-verification.md). The fresh-install chain has a confirmed source-level failure path at 0010, while actual database state, service identity, ACLs, browser behavior and deployment remain Not Verified. The prior v1.0.0 completion record is retained; no next version is assigned.
+
 ## Phase 1 snapshot: executive summary and scope
 
 This is an AI-assisted static review, not an independent security audit, penetration test, legal opinion or ASVS certification. HEAD matched `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`; local `v1.0.0` and `rollback-v1.0.0` tags were present. The working tree was clean before this audit. The review sampled authentication, messaging, private file delivery, request framing, production configuration, policy loading, dependency declarations, installed package metadata and the root service unit. It did not complete all 209 route decorators, all ASVS 5.0.0 Level 2 requirements, all transitive advisories, or a full legal applicability assessment. No claim of zero unresolved Critical or High issues is possible.

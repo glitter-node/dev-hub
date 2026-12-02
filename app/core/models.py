@@ -28,12 +28,12 @@ class UserProfile(Base):
     website_url: Mapped[str | None] = mapped_column(String(500))
     locale: Mapped[str] = mapped_column(String(10), default="ko")
     theme: Mapped[str] = mapped_column(String(10), default="system")
-    theme_hue: Mapped[int | None] = mapped_column(Integer, nullable=True)
     terms_version: Mapped[str | None] = mapped_column(String(40))
     privacy_version: Mapped[str | None] = mapped_column(String(40))
     consented_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    theme_hue: Mapped[int | None] = mapped_column(Integer, nullable=True)
     user: Mapped[User] = relationship(back_populates="profile")
 
 class Role(Base):
@@ -102,8 +102,8 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(80), index=True)
     target_type: Mapped[str | None] = mapped_column(String(40))
     target_id: Mapped[int | None] = mapped_column(BigInteger)
-    details: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+    details: Mapped[str | None] = mapped_column(String(500))
 
 class RateLimit(Base):
     __tablename__ = "rate_limits"
@@ -114,7 +114,6 @@ class RateLimit(Base):
 
 class DeveloperProfile(Base):
     __tablename__ = "developer_profiles"
-    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_developer_profiles_visibility_updated", "visibility", "updated_at", "user_id"), Index("ix_developers_public_moderation_date", "visibility", "moderation_restricted", "updated_at", "user_id"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     headline: Mapped[str] = mapped_column(String(160), default="")
@@ -124,6 +123,7 @@ class DeveloperProfile(Base):
     avatar_media_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     user: Mapped[User] = relationship(foreign_keys=[user_id])
     avatar_media: Mapped["MediaAsset | None"] = relationship(foreign_keys=[avatar_media_id])
 
@@ -182,7 +182,6 @@ class MediaAsset(Base):
 
 class Project(Base):
     __tablename__ = "projects"
-    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (
         UniqueConstraint("owner_id", "slug", name="uq_projects_owner_slug"),
         Index("ix_projects_visibility_published", "visibility", "published_at", "id"),
@@ -191,7 +190,6 @@ class Project(Base):
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    personal_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_project_personal_owner"), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     slug: Mapped[str] = mapped_column(String(100))
     summary: Mapped[str] = mapped_column(String(300))
@@ -205,12 +203,14 @@ class Project(Base):
     license_name: Mapped[str] = mapped_column(String(100), default="")
     development_status: Mapped[str] = mapped_column(String(20), default="development")
     visibility: Mapped[str] = mapped_column(String(10), default="private")
-    discussions_enabled: Mapped[bool] = mapped_column(Boolean, default=True, deferred=True)
-    project_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, deferred=True)
-    release_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, deferred=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    discussions_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", deferred=True)
+    project_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", deferred=True)
+    release_comments_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", deferred=True)
+    personal_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_project_personal_owner"), nullable=True, index=True)
+    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     owner: Mapped[User] = relationship(foreign_keys=[owner_id])
     category: Mapped[Category | None] = relationship()
     cover_media: Mapped[MediaAsset | None] = relationship(foreign_keys=[cover_media_id])
@@ -262,13 +262,17 @@ class ProjectBookmark(Base):
 
 class SocialActivity(Base):
     __tablename__ = "social_activities"
-    __table_args__ = (Index("ix_social_activities_actor_created", "actor_id", "created_at", "id"), Index("ix_social_activities_project_created", "project_id", "created_at"))
+    __table_args__ = (
+        UniqueConstraint("release_id", name="uq_social_activities_release_id"),
+        Index("ix_social_activities_actor_created", "actor_id", "created_at", "id"),
+        Index("ix_social_activities_project_created", "project_id", "created_at"),
+    )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
-    release_id: Mapped[int | None] = mapped_column(ForeignKey("releases.id"), unique=True)
     event_type: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    release_id: Mapped[int | None] = mapped_column(ForeignKey("releases.id", name="fk_social_activities_release_id"))
 
 class Release(Base):
     __tablename__ = "releases"
@@ -337,8 +341,6 @@ class ReleaseFileCleanup(Base):
 
 class ProjectDiscussion(Base):
     __tablename__ = "project_discussions"
-    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_discussions_project_activity", "project_id", "last_activity_at", "id"), Index("ix_discussions_project_category_activity", "project_id", "category", "last_activity_at", "id"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -354,11 +356,11 @@ class ProjectDiscussion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
     last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 class DiscussionReply(Base):
     __tablename__ = "discussion_replies"
-    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_discussion_replies_thread", "discussion_id", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     discussion_id: Mapped[int] = mapped_column(ForeignKey("project_discussions.id", ondelete="CASCADE"))
@@ -369,11 +371,11 @@ class DiscussionReply(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 class ProjectComment(Base):
     __tablename__ = "project_comments"
-    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_project_comments_thread", "project_id", "root_id", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
@@ -381,15 +383,15 @@ class ProjectComment(Base):
     root_id: Mapped[int | None] = mapped_column(ForeignKey("project_comments.id", ondelete="SET NULL"))
     reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("project_comments.id", ondelete="SET NULL"))
     body: Mapped[str] = mapped_column(Text)
-    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 class ReleaseComment(Base):
     __tablename__ = "release_comments"
-    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
-    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     __table_args__ = (Index("ix_release_comments_thread", "release_id", "root_id", "id"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     release_id: Mapped[int] = mapped_column(ForeignKey("releases.id", ondelete="CASCADE"), index=True)
@@ -397,10 +399,12 @@ class ReleaseComment(Base):
     root_id: Mapped[int | None] = mapped_column(ForeignKey("release_comments.id", ondelete="SET NULL"))
     reply_to_id: Mapped[int | None] = mapped_column(ForeignKey("release_comments.id", ondelete="SET NULL"))
     body: Mapped[str] = mapped_column(Text)
-    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    moderation_previous_hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 class DirectConversation(Base):
     __tablename__ = "direct_conversations"
@@ -444,9 +448,9 @@ class ReleaseNotificationJob(Base):
     __tablename__ = "release_notification_jobs"
     __table_args__ = (Index("ix_release_notification_jobs_pending", "completed", "release_id"),)
     release_id: Mapped[int] = mapped_column(ForeignKey("releases.id", ondelete="CASCADE"), primary_key=True)
-    last_follow_id: Mapped[int] = mapped_column(BigInteger, default=0)
-    max_follow_id: Mapped[int] = mapped_column(BigInteger, default=0)
-    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_follow_id: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    max_follow_id: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    completed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 class CommunicationPreference(Base):
     __tablename__ = "communication_preferences"
@@ -475,21 +479,21 @@ class ContentReport(Base):
     status: Mapped[str] = mapped_column(String(20), default="received")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     target_author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_report_target_author"), nullable=True)
-    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     reviewer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_report_reviewer"), nullable=True)
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 
 class Organization(Base):
     __tablename__ = "organizations"
-    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text)
     visibility: Mapped[str] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    moderation_restricted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class OrganizationMember(Base):

@@ -11,6 +11,7 @@ from app.core.models import AuditLog, Category, DeveloperFollow, DeveloperProfil
 from app.core.security import limit_request, require_csrf
 from app.core.communication_notifications import notify
 from app.core.communication import blocked
+from app.core.pagination import query_integer
 from app.core.web import CATALOG, current_user, has_permission, locale_for, render
 
 
@@ -26,14 +27,10 @@ def like_pattern(term):
 
 
 def page_values(request):
-    try:
-        page = int(request.query_params.get("page", "1"))
-        size = int(request.query_params.get("size", "20"))
-    except ValueError as exc:
-        raise HTTPException(422, "invalid_input") from exc
-    if page < 1 or page > 10000 or size < 1 or size > 50:
-        raise HTTPException(422, "invalid_input")
-    return page, size
+    return (
+        query_integer(request, "page", default=1, maximum=10000, invalid="reject"),
+        query_integer(request, "size", default=20, maximum=50, invalid="reject"),
+    )
 
 
 def public_developers():

@@ -1,0 +1,14 @@
+{
+  "baseline_id": "glitter-mariadb-0015-source-3",
+  "alembic_revision": "0015_production",
+  "schema_sha256": "43fe966a1e599d806d9c8b885215aed80ea3467eb3547c672b1415fc83e5be8e",
+  "seed_sha256": "6508244523e471857bea6fec9a4d943198688b4884e026d17846897fbe2d3d56",
+  "character_set": "utf8mb4",
+  "collation": "utf8mb4_unicode_ci",
+  "storage_engine": "InnoDB",
+  "mariadb_version": "10.11.11-MariaDB",
+  "sqlalchemy_version": "2.1.9",
+  "pymysql_version": "1.2.4",
+  "sql_mode": "STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION",
+  "approved": true
+}

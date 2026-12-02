@@ -1,5 +1,7 @@
 # File review matrix — source-only Phase 2
 
+> Historical source inventory. File counts and paths below are snapshot evidence; later committed and working-tree Unreleased changes are tracked in [source integrity](source-integrity.md). Do not use these counts as the current working-tree count.
+
 This matrix covers every tracked path and relevant untracked audit/license path visible to `git ls-files --cached --others --exclude-standard`, excluding this generated matrix. Ignored virtualenv, caches, logs, external environment/policy files and production data are excluded because they are not repository source; installed dependency metadata is reviewed separately in `license-inventory.md`. Each file was read for structure, direct imports/references, version terms, security-sensitive tokens and license context. A row marked `Structural review` does not certify all branches, permissions or runtime behavior.
 
 | File path | Purpose | Dependencies / direct references | Referenced by (sample) | Version refs | Security responsibility | License consideration | Finding / remediation | Review status |

@@ -1,5 +1,7 @@
 # License inventory — observed local Python environment
 
+> Historical local-environment snapshot. The listed package count and versions were not refreshed in the 2026-12-02 source-only follow-up and do not establish the current production dependency set or redistribution obligations. See [license audit](license-audit.md).
+
 This is a read-only inventory of the existing local `venv` metadata, not a production Runtime SBOM or vulnerability scan. `requirements.txt` declares 14 direct requirements; version ranges are retained there. The 39 observed versions below are local installation observations only. Every listed distribution has at least one included license file. Copyright holders are taken from package metadata or the included license file where clearly present; blank metadata is not treated as a rights transfer.
 
 | Component | Observed version | Type and declared constraint | License / SPDX evidence | Author or copyright evidence | Upstream metadata | Included license evidence | Review |

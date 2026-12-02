@@ -1,5 +1,7 @@
 # License and copyright audit — Phase 2
 
+> Historical local-environment inventory. The 2026-12-02 follow-up did not inspect installed packages, external assets, policies or the network. Glitter DevHub's own source remains MIT; third-party packages, icons, branding, member projects/uploads/messages, personal data, operating configuration and hosted policies retain separate rights or controls. Exact redistribution obligations, contributor provenance and qualified legal review remain Operator Review Required / Not Verified. See [license inventory](license-inventory.md) and [third-party notice](../../THIRD_PARTY_LICENSES.md).
+
 ## Project decision and scope
 
 **Confirmed by Operator:** Glitter.kr publishes its own Glitter DevHub source and technical documentation under the MIT License, SPDX `MIT`. Git history in this repository begins in 2026; the standard root `LICENSE` uses `Copyright (c) 2026 Glitter.kr`. The standard permission, notice-preservation, warranty disclaimer and liability paragraphs are present. This decision needs no further adoption approval. It does not establish that every prior contributor or external asset was owned by Glitter.kr.

@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.collaboration import manager_filter, public_filter
 from app.core.moderation import record
+from app.core.pagination import query_integer
 from app.core.models import BetaOnboarding, AuditLog, User, UserSession, UserRole, RolePermission, Permission, EmailChangeToken, EmailVerificationToken, PasswordResetToken, DeveloperFollow, DeveloperProfile, Project, ProjectBookmark, ProjectLike, MediaAsset, utcnow, Role
 from app.core.security import hash_password, require_csrf, revoke_sessions, verify_password, new_token, digest, limit_request, get_session
 from app.core.web import LANGUAGES, current_user, has_permission, render
@@ -206,8 +207,7 @@ def setup(templates, settings, factory):
 
             active_others = (UserSession.user_id == user.id, UserSession.id != session.id, UserSession.revoked_at.is_(None), UserSession.expires_at > utcnow())
             total = db.scalar(select(func.count(UserSession.id)).where(*active_others)) or 0
-            raw_page = request.query_params.get("page", "1")
-            page = min(int(raw_page), 10000) if raw_page.isdigit() and len(raw_page) <= 6 and int(raw_page) > 0 else 1
+            page = query_integer(request, "page", default=1, maximum=10000, max_digits=6)
             sessions = [session] + db.scalars(select(UserSession).where(*active_others).order_by(UserSession.created_at.desc(), UserSession.id.desc()).limit(50).offset((page - 1) * 50)).all()
 
             return render(
@@ -281,10 +281,7 @@ def setup(templates, settings, factory):
                         query = query.where(User.status == status)
                     if role:
                         query = query.join(UserRole).join(Role).where(Role.name == role)
-                    try:
-                        page_number = max(1, min(int(request.query_params.get("page", "1")), 10000))
-                    except ValueError:
-                        page_number = 1
+                    page_number = query_integer(request, "page", default=1, maximum=10000)
                     items = db.scalars(query.order_by(User.id.desc()).limit(50).offset((page_number - 1) * 50)).all()
                     user_ids = [item.id for item in items]
                     role_rows = db.execute(select(UserRole.user_id, Role.name).join(Role).where(UserRole.user_id.in_(user_ids))).all() if user_ids else []
@@ -328,10 +325,7 @@ def setup(templates, settings, factory):
                         query = query.where(AuditLog.created_at < local_end.astimezone(timezone.utc).replace(tzinfo=None))
                     except ValueError:
                         pass
-                try:
-                    page_number = max(1, min(int(request.query_params.get("page", "1")), 10000))
-                except ValueError:
-                    page_number = 1
+                page_number = query_integer(request, "page", default=1, maximum=10000)
                 items = db.scalars(query.order_by(AuditLog.id.desc()).limit(50).offset((page_number - 1) * 50)).all()
                 actor_ids = [item.actor_id for item in items if item.actor_id]
                 actors = {actor.id: actor.username for actor in db.scalars(select(User).where(User.id.in_(actor_ids))).all()} if actor_ids else {}

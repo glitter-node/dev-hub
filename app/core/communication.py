@@ -4,6 +4,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.collaboration import can_view_project, delegated
 from app.core.models import CommunicationPreference, DeveloperFollow, DirectConversationParticipant, Project, Release, User, UserBlock
+from app.core.pagination import query_integer
 from app.core.security import limit_request
 from app.core.web import current_user
 
@@ -91,10 +92,7 @@ def bounded_text(value, maximum):
 
 
 def page_number(request):
-    value = request.query_params.get("page", "1")
-    if not value.isascii() or not value.isdigit() or len(value) > 6:
-        return 1
-    return max(1, min(int(value), 10000))
+    return query_integer(request, "page", default=1, maximum=10000, max_digits=6)
 
 
 def communication_limit(db, kind, user_id, maximum, seconds):

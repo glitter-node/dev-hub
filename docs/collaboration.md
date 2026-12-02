@@ -1,5 +1,7 @@
 # v0.6.0 Organization & Collaboration
 
+> This design preserves the v0.6.0 implementation and operator report. It does not establish the current live revision or validate later Unreleased source. A new installation of the present migration chain has a source-level failure path at `0010_collaboration`; see [database schema review](audit/database-schema-review.md) before planning a fresh deployment.
+
 ## Scope and implementation
 
 Organizations are voluntary associations for developers, including people without projects. Organization profiles, public/private directory, invitations with explicit acceptance, owner/admin/member roles, teams, membership management, project affiliation, organization-owned projects, ownership transfer, direct collaborators and team project grants are implemented in the source. The directory and member/collaborator lists use bounded pagination. Recent organization activities use the existing audit log and are restricted to owners and administrators. Organization membership by itself does not grant private project access.

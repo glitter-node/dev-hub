@@ -1,5 +1,7 @@
 # v1.0.0 — Production
 
+> This design and operator-reported completion record belongs to the v1.0.0 milestone. It does not validate the later Unreleased source or establish the present service state. The current source and operator gates are recorded in [follow-up audit](audit/final-audit-report.md) and [manual verification](audit/manual-verification.md).
+
 ## Final development and operator validation record
 
 All ten planned milestones, v0.1.0 through v1.0.0, are complete. The operator reports implementation completed, migration `0015_production` applied, manual browser validation 26/26 passed, operational validation 8/8 passed, security preflight passed and production preflight passed with the actual environment configuration. The operator reports `APP_VERSION=1.0.0`, `PRODUCTION_ENABLED=true`, `POLICIES_READY=true`, `REGISTRATION_ENABLED=true`, `MAINTENANCE_MODE=false`, and all feature gates enabled. The three official policies are approved at version 1.0.0, their configured SHA-256 integrity passed, and external environment and policy files are reported mode 600. This is an operator-reported state; no production-setting server startup log was provided in this documentation request. External TLS/HSTS, SMTP delivery, legal policy review, backup restore and browser behavior require separate operator evidence and are not established merely by preflight. Source defaults below remain defaults, not the reported external configuration. Future work is service operation, maintenance, security updates and continuous improvement.

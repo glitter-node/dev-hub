@@ -4,6 +4,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import CheckConstraint, UniqueConstraint
 from starlette.routing import Match
+from starlette.datastructures import QueryParams
 
 from app.core.communication import bounded_text, page_number, require_feature
 from app.core.models import DirectConversation, UserBlock
@@ -39,8 +40,9 @@ def test_communication_gate_and_text_limits():
 
 
 def test_bounded_pagination():
-    assert page_number(SimpleNamespace(query_params={"page": "999999"})) == 10000
-    assert page_number(SimpleNamespace(query_params={"page": "-2"})) == 1
+    assert page_number(SimpleNamespace(query_params=QueryParams("page=999999"))) == 10000
+    assert page_number(SimpleNamespace(query_params=QueryParams("page=1000000"))) == 1
+    assert page_number(SimpleNamespace(query_params=QueryParams("page=-2"))) == 1
 
 
 def test_conversation_pair_and_block_constraints():
