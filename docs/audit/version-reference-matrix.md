@@ -1,6 +1,6 @@
 # Version reference matrix
 
-> Historical audit matrix. Its HEAD=tag rows describe the earlier baseline, not `main` at the 2026-12-02 follow-up (`4a3bfd0265a4b0126e9d06a433d7cad470da9136`). See [version consistency](version-consistency.md) for the current source/release distinction. Runtime and policy state require fresh operator evidence.
+> Historical audit matrix. Its HEAD=tag rows describe the earlier baseline, not the Reviewed Base for the 2026-12-03 follow-up (`a6a0bc666a0fdcbf9d15434e9ace6a8b89872d7e`). See [version consistency](version-consistency.md) for the current source/release distinction. Runtime and policy state require fresh operator evidence.
 
 Source review at the v1.0.0 Git baseline plus the current working tree. Runtime observations are limited to read-only external configuration fields and the policy bundle metadata; no application or database request was made.
 

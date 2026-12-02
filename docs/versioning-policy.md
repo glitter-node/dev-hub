@@ -1,6 +1,6 @@
 # Version management policy
 
-Glitter DevHub follows [Semantic Versioning 2.0.0](https://semver.org/) for platform releases. The official released baseline is `v1.0.0` at commit `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The source HEAD at the start of this remediation was `4a3bfd0265a4b0126e9d06a433d7cad470da9136`; commits after the released tag and local working-tree changes are both Unreleased. Neither changes the official release or its tags. A GitHub Release publication is separate from a Git tag and remains Not Verified.
+Glitter DevHub follows [Semantic Versioning 2.0.0](https://semver.org/) for platform releases. The official released baseline is `v1.0.0` at commit `cf4fdaef5271216d8ce7864d87668b2a7c30ea77`. The current source review starts at `a6a0bc666a0fdcbf9d15434e9ace6a8b89872d7e` as the Reviewed Base; commits after the released tag and local working-tree changes are both Unreleased. Neither changes the official release or its tags. A GitHub Release publication is separate from a Git tag and remains Not Verified.
 
 | Version type | Authority | Change and reference procedure |
 | --- | --- | --- |

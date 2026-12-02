@@ -2,9 +2,9 @@
 
 Current Source-3 follow-up: the approved-profile isolated Bootstrap and read-only schema/seed/revision evidence are recorded in [database schema review](database-schema-review.md#source-3-bootstrap-acceptance--unreleased). The BOOT queue below records checks and their historical starting statuses; its individual cases have not been retroactively marked Passed. Application startup, browser, storage, backup/restore and current production checks remain pending operator evidence.
 
-## 2026-12-02 new-source validation queue
+## 2026-12-03 new-source validation queue
 
-The earlier operator observations below are historical. For the source beginning at `4a3bfd0265a4b0126e9d06a433d7cad470da9136` plus this working tree, record exact deployed commit, date, account, browser Network/Console evidence and result separately. All new browser cases start **Pending Manual Validation**. Do not execute the commands in the older cutover section merely to update this record.
+The earlier operator observations below are historical. For the source beginning at Reviewed Base `a6a0bc666a0fdcbf9d15434e9ace6a8b89872d7e` plus this working tree, record exact deployed commit, date, account, browser Network/Console evidence and result separately. All new browser cases start **Pending Manual Validation**. Do not execute the commands in the older cutover section merely to update this record.
 
 | ID | Target path | Preconditions | Operator procedure | Expected result | Current status |
 | --- | --- | --- | --- | --- | --- |

@@ -6,8 +6,8 @@ function enhanceSelect(select) {
   if (enhancedSelects.has(select) || select.closest('template') || !select.form || select.multiple || select.size > 1 || select.querySelector('optgroup')) return;
   const wrapper = document.createElement('span');
   wrapper.className = 'custom-select';
-  const trigger = document.createElement('span');
-  trigger.tabIndex = 0;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
   trigger.className = 'custom-select-trigger';
   trigger.setAttribute('role', 'combobox');
   trigger.setAttribute('aria-haspopup', 'listbox');
@@ -40,10 +40,21 @@ function enhanceSelect(select) {
   let searchTimer;
   let signature = '';
   let selectedIndex = select.selectedIndex;
+  let validationInvalid = select.getAttribute('aria-invalid') === 'true';
   const formListeners = new AbortController();
   const originalTabIndex = select.getAttribute('tabindex');
   const originalAriaHidden = select.getAttribute('aria-hidden');
   let instance;
+
+  const selectDisabled = () => select.matches(':disabled');
+  const optionDisabled = option => option.matches(':disabled');
+  const enabledIndices = () => rows.map((_, index) => index).filter(index => !optionDisabled(select.options[index]));
+
+  function clearActive() {
+    active = -1;
+    rows.forEach(row => row.classList.remove('is-active'));
+    trigger.removeAttribute('aria-activedescendant');
+  }
 
   function restoreNative() {
     observer.disconnect();
@@ -71,9 +82,11 @@ function enhanceSelect(select) {
       return;
     }
     const options = [...select.options];
+    if (select.getAttribute('aria-invalid') === 'true') validationInvalid = true;
     const nextSignature = options.map(option => `${option.value}\u0000${option.textContent}\u0000${option.disabled}\u0000${option.parentElement?.disabled}`).join('\u0001');
     if (nextSignature !== signature) {
       signature = nextSignature;
+      if (!list.hidden) clearActive();
       list.replaceChildren();
       rows = options.map((option, index) => {
         const row = document.createElement('span');
@@ -92,34 +105,40 @@ function enhanceSelect(select) {
         return row;
       });
     }
-    display.textContent = select.selectedOptions[0]?.textContent || select.options[0]?.textContent || '';
+    display.textContent = select.selectedOptions[0]?.textContent ?? '';
     selectedIndex = select.selectedIndex;
-    trigger.setAttribute('aria-disabled', String(select.disabled));
-    trigger.tabIndex = select.disabled ? -1 : 0;
+    trigger.setAttribute('aria-disabled', String(selectDisabled()));
+    trigger.tabIndex = selectDisabled() ? -1 : 0;
     trigger.setAttribute('aria-required', String(select.required));
-    trigger.setAttribute('aria-invalid', select.getAttribute('aria-invalid') || 'false');
+    trigger.setAttribute('aria-invalid', validationInvalid ? 'true' : 'false');
     rows.forEach((row, index) => {
       row.setAttribute('aria-selected', String(select.options[index]?.selected === true));
-      row.setAttribute('aria-disabled', String(select.options[index]?.disabled === true || select.options[index]?.parentElement?.disabled === true));
+      row.setAttribute('aria-disabled', String(optionDisabled(select.options[index])));
     });
-    if (!list.hidden && (active >= rows.length || select.options[active]?.disabled)) activate(select.selectedIndex);
+    if (active >= rows.length || (active >= 0 && optionDisabled(select.options[active]))) clearActive();
+    if (!list.hidden && active < 0) activate(select.selectedIndex >= 0 ? select.selectedIndex : enabledIndices()[0]);
   }
   function activate(index) {
-    if (index < 0 || !rows[index] || select.options[index].disabled || select.options[index].parentElement?.disabled) return;
+    if (index === undefined || index < 0 || !rows[index] || optionDisabled(select.options[index])) {
+      clearActive();
+      return;
+    }
     active = index;
     rows.forEach((row, position) => row.classList.toggle('is-active', position === index));
     trigger.setAttribute('aria-activedescendant', rows[index].id);
     rows[index].scrollIntoView({ block: 'nearest' });
   }
   function move(direction) {
-    const enabled = rows.map((_, index) => index).filter(index => !select.options[index].disabled && !select.options[index].parentElement?.disabled);
+    const enabled = enabledIndices();
     if (!enabled.length) return;
     const position = enabled.indexOf(active);
-    activate(enabled[(position + direction + enabled.length) % enabled.length]);
+    const next = position < 0 ? (direction > 0 ? 0 : enabled.length - 1) : (position + direction + enabled.length) % enabled.length;
+    activate(enabled[next]);
   }
   function open() {
     sync();
-    if (select.disabled) return;
+    if (!selectInstances.has(instance)) return;
+    if (selectDisabled()) return;
     for (const instance of selectInstances) instance.close();
     list.hidden = false;
     wrapper.classList.add('is-open');
@@ -127,11 +146,11 @@ function enhanceSelect(select) {
     const bounds = wrapper.getBoundingClientRect();
     const below = window.innerHeight - bounds.bottom;
     wrapper.classList.toggle('opens-up', below < Math.min(288, window.innerHeight * .45) && bounds.top > below);
-    activate(select.selectedIndex);
+    activate(select.selectedIndex >= 0 ? select.selectedIndex : enabledIndices()[0]);
   }
   function commit(index) {
     const option = select.options[index];
-    if (!option || option.disabled || option.parentElement?.disabled) return;
+    if (!option || optionDisabled(option)) return;
     const changed = select.selectedIndex !== index;
     select.selectedIndex = index;
     sync();
@@ -141,9 +160,9 @@ function enhanceSelect(select) {
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
   }
-  trigger.addEventListener('click', event => { event.preventDefault(); if (!select.disabled) list.hidden ? open() : close(true); });
+  trigger.addEventListener('click', event => { event.preventDefault(); if (!selectDisabled()) list.hidden ? open() : close(true); });
   trigger.addEventListener('keydown', event => {
-    if (select.disabled) return;
+    if (selectDisabled()) return;
     if (event.key === 'Escape' && !list.hidden) { close(true); event.preventDefault(); return; }
     if (event.key === 'Tab') { close(); return; }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -152,7 +171,7 @@ function enhanceSelect(select) {
       event.preventDefault();
     } else if (event.key === 'Home' || event.key === 'End') {
       if (list.hidden) open();
-      const indices = rows.map((_, index) => index).filter(index => !select.options[index].disabled && !select.options[index].parentElement?.disabled);
+      const indices = enabledIndices();
       activate(event.key === 'Home' ? indices[0] : indices[indices.length - 1]);
       event.preventDefault();
     } else if (event.key === 'Enter' || event.key === ' ') {
@@ -163,7 +182,7 @@ function enhanceSelect(select) {
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => { search = ''; }, 700);
       if (list.hidden) open();
-      const found = [...select.options].findIndex(option => !option.disabled && !option.parentElement?.disabled && option.textContent.trim().toLocaleLowerCase().startsWith(search));
+      const found = [...select.options].findIndex(option => !optionDisabled(option) && option.textContent.trim().toLocaleLowerCase().startsWith(search));
       if (found >= 0) activate(found);
     }
   });
@@ -175,14 +194,20 @@ function enhanceSelect(select) {
   label?.addEventListener('click', event => {
     if (!wrapper.contains(event.target)) {
       event.preventDefault();
-      if (select.disabled) return;
+      if (selectDisabled()) return;
       trigger.focus();
       if (list.hidden) open();
     }
   }, { signal: formListeners.signal });
-  select.addEventListener('input', sync, { signal: formListeners.signal });
-  select.addEventListener('change', sync, { signal: formListeners.signal });
+  const clearValidation = () => {
+    validationInvalid = false;
+    if (select.getAttribute('aria-invalid') === 'true') select.removeAttribute('aria-invalid');
+    sync();
+  };
+  select.addEventListener('input', clearValidation, { signal: formListeners.signal });
+  select.addEventListener('change', clearValidation, { signal: formListeners.signal });
   select.addEventListener('invalid', () => {
+    validationInvalid = true;
     trigger.setAttribute('aria-invalid', 'true');
     trigger.focus();
   }, { signal: formListeners.signal });
@@ -191,6 +216,8 @@ function enhanceSelect(select) {
   select.form.addEventListener('submit', sync, { signal: formListeners.signal });
   const observer = new MutationObserver(sync);
   observer.observe(select, { childList: true, subtree: true, attributes: true, characterData: true });
+  const fieldset = select.closest('fieldset');
+  if (fieldset) observer.observe(fieldset, { attributes: true, attributeFilter: ['disabled'] });
   instance = { wrapper, select, close, sync, observer, formListeners, get selectedIndex() { return selectedIndex; } };
   selectInstances.add(instance);
   sync();
@@ -212,6 +239,7 @@ new MutationObserver(records => {
     instance.observer.disconnect();
     instance.formListeners.abort();
     selectInstances.delete(instance);
+    enhancedSelects.delete(instance.select);
   }
 }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener('pointerdown', event => {
